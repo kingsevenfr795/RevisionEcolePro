@@ -101,6 +101,24 @@
   .stat-bar-fill{height:100%;border-radius:8px;transition:width .4s ease;}
   .stat-bar-value{width:76px;text-align:right;font-family:var(--font-mono);font-size:12px;color:var(--ink);flex-shrink:0;}
   .legend-dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .course-date-group{margin-bottom:18px;}
+  .course-date-header{
+    font-family:var(--font-mono);font-size:11.5px;letter-spacing:.05em;color:var(--accent-gold);
+    background:var(--accent-red-soft);display:inline-block;padding:5px 11px;border-radius:20px;margin-bottom:8px;
+  }
+  .recueil-tile{
+    background:var(--paper-card);border:2px solid var(--accent-gold);border-radius:var(--radius);
+    box-shadow:var(--shadow);position:relative;overflow:hidden;display:flex;flex-direction:column;
+  }
+  .recueil-tile .tab{background:var(--accent-gold);}
+  .recueil-tile .body{padding:14px 16px 16px;flex:1;display:flex;flex-direction:column;gap:10px;}
+  .recueil-lesson-row{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule);
+  }
+  .recueil-lesson-row:last-child{border-bottom:none;}
+  .recueil-lesson-row .title{font-family:var(--font-read);font-size:14.5px;color:var(--ink);}
+  .recueil-lesson-row .meta{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-soft);margin-top:2px;}
+  .recueil-lesson-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;}
   .radio-row{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:14.5px;}
   .radio-row input{accent-color:var(--accent-teal);width:16px;height:16px;}
   .radio-row label{cursor:pointer;}
@@ -395,6 +413,7 @@
     </div>
 
     <button class="btn ghost" id="btn-new-ai" style="display:none;">🤖 + Nouvelle flashcard avec l'IA</button>
+    <button class="btn ghost" id="btn-new-recueil" style="display:none;">📚 + Nouveau recueil</button>
     <button class="btn primary" id="btn-new" style="display:none;">+ Nouvelle flashcard</button>
   </div>
 </div>
@@ -415,6 +434,10 @@
   <div id="view-lessons-trash" class="view"></div>
 
   <div id="view-stats" class="view"></div>
+
+  <div id="view-recueil" class="view"></div>
+
+  <div id="view-recueil-review" class="view"></div>
 
   <div id="view-ai-generator" class="view"></div>
 </main>
@@ -444,6 +467,32 @@
     <p class="hint">Des leçons publiées par l'administrateur, à copier dans tes propres fiches pour réviser avec ton propre suivi de score.</p>
     <div id="library-list"></div>
     <div class="modal-row"><button class="btn ghost" id="library-close">Fermer</button></div>
+  </div>
+</div>
+
+<!-- Recueil creation modal -->
+<div class="overlay" id="overlay-recueil">
+  <div class="modal">
+    <h2>📚 Nouveau recueil</h2>
+    <p class="hint">Un recueil regroupe plusieurs leçons ensemble (par exemple tout un chapitre en plusieurs parties), pour pouvoir les gérer et les réviser toutes en même temps.</p>
+    <div class="field"><label>Titre du recueil</label><input type="text" id="recueil-title" placeholder="Ex: La Révolution française (recueil)"></div>
+    <div class="field"><label>Matière</label><input type="text" id="recueil-subject" placeholder="Ex: Histoire"></div>
+    <div class="field"><label>Niveau</label><select id="recueil-level" style="width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:4px;font-family:var(--font-body);font-size:14px;background:var(--paper-card);color:var(--ink);"></select></div>
+    <div class="error-box" id="recueil-error"></div>
+    <div class="modal-row">
+      <button class="btn ghost" id="recueil-cancel">Annuler</button>
+      <button class="btn primary" id="recueil-confirm">Créer le recueil</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add existing lesson to recueil -->
+<div class="overlay" id="overlay-recueil-add">
+  <div class="modal">
+    <h2>Ajouter une leçon existante</h2>
+    <p class="hint">Choisis parmi tes leçons qui ne sont pas déjà dans un recueil.</p>
+    <div id="recueil-add-list"></div>
+    <div class="modal-row"><button class="btn ghost" id="recueil-add-close">Fermer</button></div>
   </div>
 </div>
 
@@ -573,6 +622,7 @@
     if(!d || typeof d !== 'object') d = { lessons: {} };
     if(!d.lessons) d.lessons = {};
     if(!Array.isArray(d.trash)) d.trash = [];
+    if(!d.recueils || typeof d.recueils !== 'object') d.recueils = {};
     if(!d.stats || typeof d.stats !== 'object') d.stats = {};
     if(!d.stats.attemptBuckets || typeof d.stats.attemptBuckets !== 'object'){
       d.stats.attemptBuckets = { '1': {success:0, fail:0}, '2': {success:0, fail:0}, '3': {success:0, fail:0}, '4+': {success:0, fail:0} };
@@ -592,6 +642,8 @@
           if(typeof c.successStreak !== 'number') c.successStreak = (typeof c.consecutiveSuccess === 'number' ? c.consecutiveSuccess : 0);
           delete c.consecutiveFail;
           delete c.consecutiveSuccess;
+          if(!c.courseDate) c.courseDate = dayStr(new Date(lesson.createdAt || Date.now()));
+          if(typeof c.timesReviewed !== 'number') c.timesReviewed = 0;
         });
       }
     });
@@ -747,7 +799,7 @@
     info.style.display = loggedIn ? 'inline' : 'none';
     info.textContent = loggedIn ? (user.displayName || user.email || '') : '';
     document.getElementById('tools-dropdown').style.display = loggedIn ? 'inline-block' : 'none';
-    ['btn-new','btn-new-ai'].forEach(function(id){
+    ['btn-new','btn-new-ai','btn-new-recueil'].forEach(function(id){
       document.getElementById(id).style.display = loggedIn ? 'inline-flex' : 'none';
     });
     if(!loggedIn) document.getElementById('tools-menu').classList.remove('open');
@@ -1052,7 +1104,7 @@
         level: pub.level || 'Première',
         title: pub.title,
         subject: pub.subject,
-        cards: (pub.cards || []).map(function(c){ return { id: uid(), q: c.q, a: c.a, difficulty: 'normal', failCount: 0, successStreak: 0 }; }),
+        cards: (pub.cards || []).map(function(c){ return { id: uid(), q: c.q, a: c.a, difficulty: 'normal', failCount: 0, successStreak: 0, courseDate: dayStr(new Date()), timesReviewed: 0 }; }),
         history: [],
         trash: [],
         createdAt: Date.now()
@@ -1263,24 +1315,35 @@
   function renderLessonsList(search){
     var container = document.getElementById('dash-lessons');
     var term = (search || '').trim().toLowerCase();
-    var ids = Object.keys(data.lessons).filter(function(id){
-      if(!term) return true;
+    var lessonIds = Object.keys(data.lessons).filter(function(id){
       var l = data.lessons[id];
+      if(l.recueilId && data.recueils[l.recueilId]) return false; // shown inside its recueil instead
+      if(!term) return true;
       return l.title.toLowerCase().indexOf(term) !== -1 || (l.subject||'').toLowerCase().indexOf(term) !== -1;
     });
-    if(ids.length === 0){
-      container.innerHTML = '<p style="color:var(--ink-soft);font-size:14px;margin-top:20px;">Aucune leçon ne correspond à "' + esc(search) + '".</p>';
+    var recueilIds = Object.keys(data.recueils).filter(function(id){
+      var r = data.recueils[id];
+      if(!term) return true;
+      return r.title.toLowerCase().indexOf(term) !== -1 || (r.subject||'').toLowerCase().indexOf(term) !== -1;
+    });
+    if(lessonIds.length === 0 && recueilIds.length === 0){
+      container.innerHTML = '<p style="color:var(--ink-soft);font-size:14px;margin-top:20px;">Aucune leçon ni recueil ne correspond à "' + esc(search) + '".</p>';
       return;
     }
     var LEVEL_ORDER = LEVELS;
     var byLevel = {};
-    ids.forEach(function(id){
+    function ensureGroup(level, subject){
+      if(!byLevel[level]) byLevel[level] = {};
+      if(!byLevel[level][subject]) byLevel[level][subject] = { lessons: [], recueils: [] };
+      return byLevel[level][subject];
+    }
+    lessonIds.forEach(function(id){
       var l = data.lessons[id];
-      var lv = l.level || 'Première';
-      if(!byLevel[lv]) byLevel[lv] = {};
-      var s = l.subject || 'Général';
-      if(!byLevel[lv][s]) byLevel[lv][s] = [];
-      byLevel[lv][s].push(l);
+      ensureGroup(l.level || 'Première', l.subject || 'Général').lessons.push(l);
+    });
+    recueilIds.forEach(function(id){
+      var r = data.recueils[id];
+      ensureGroup(r.level || 'Première', r.subject || 'Général').recueils.push(r);
     });
     var levels = Object.keys(byLevel).sort(function(a,b){
       var ia = LEVEL_ORDER.indexOf(a), ib = LEVEL_ORDER.indexOf(b);
@@ -1295,7 +1358,23 @@
       var subjects = Object.keys(byLevel[level]).sort();
       subjects.forEach(function(subject){
         html += '<div class="subject-block"><div class="subject-label">' + esc(subject) + '</div><div class="grid">';
-        byLevel[level][subject].sort(function(a,b){ return b.createdAt - a.createdAt; }).forEach(function(l){
+
+        byLevel[level][subject].recueils.sort(function(a,b){ return b.createdAt - a.createdAt; }).forEach(function(r){
+          var lessonCount = Object.keys(data.lessons).filter(function(id){ return data.lessons[id].recueilId === r.id; }).length;
+          var cardCount = Object.keys(data.lessons).reduce(function(sum, id){ return data.lessons[id].recueilId === r.id ? sum + data.lessons[id].cards.length : sum; }, 0);
+          html += '<div class="card-tile recueil-tile" data-id="' + r.id + '">' +
+            '<span class="tab">📚 ' + esc(subject) + '</span>' +
+            '<div class="body">' +
+              '<h3>' + esc(r.title) + '</h3>' +
+              '<div class="meta-row"><span>' + lessonCount + ' leçon(s) · ' + cardCount + ' cartes</span></div>' +
+              '<div class="tile-actions">' +
+                '<button class="btn primary small" data-open-recueil="' + r.id + '" style="flex:1;">Ouvrir le recueil</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        });
+
+        byLevel[level][subject].lessons.sort(function(a,b){ return b.createdAt - a.createdAt; }).forEach(function(l){
           var pct = lastScorePct(l);
           var pillClass = pct === null ? 'neutral' : (pct >= 70 ? '' : 'bad');
           var pillText = pct === null ? 'Pas encore testée' : (pct + '% au dernier essai');
@@ -1308,14 +1387,15 @@
             var daysLeft = Math.ceil((new Date(l.examDate) - new Date()) / 86400000);
             if(daysLeft >= 0) examHtml = '<div class="exam-countdown">📅 Contrôle dans ' + daysLeft + ' j</div>';
           }
+          var isEx = l.contentType === 'exercices';
           html += '<div class="card-tile" data-id="' + l.id + '">' +
             '<button class="del-btn" data-del="' + l.id + '" aria-label="Supprimer">✕</button>' +
-            '<span class="tab">' + esc(subject) + '</span>' +
+            '<span class="tab">' + (isEx ? '🧮 ' : '') + esc(subject) + '</span>' +
             '<div class="body">' +
               '<h3>' + esc(l.title) + '</h3>' +
               (badgeHtml ? '<div>' + badgeHtml + '</div>' : '') +
               examHtml +
-              '<div class="meta-row"><span>' + l.cards.length + ' cartes</span><span class="score-pill ' + pillClass + '">' + pillText + '</span></div>' +
+              '<div class="meta-row"><span>' + l.cards.length + ' ' + (isEx ? 'exercice(s)' : 'cartes') + '</span><span class="score-pill ' + pillClass + '">' + pillText + '</span></div>' +
               '<div class="tile-actions">' +
                 '<button class="btn primary small" data-start="' + l.id + '">Réviser</button>' +
                 '<button class="btn ghost small" data-hist="' + l.id + '">Historique</button>' +
@@ -1331,6 +1411,9 @@
     });
     container.innerHTML = html;
 
+    container.querySelectorAll('[data-open-recueil]').forEach(function(btn){
+      btn.addEventListener('click', function(){ renderRecueilPage(btn.getAttribute('data-open-recueil')); showView('view-recueil'); });
+    });
     container.querySelectorAll('[data-start]').forEach(function(btn){
       btn.addEventListener('click', function(){ openQuizSetup(btn.getAttribute('data-start')); });
     });
@@ -1362,6 +1445,236 @@
     });
   }
 
+  /* ---------- recueil page (mini dashboard scoped to one recueil) ---------- */
+  function renderRecueilPage(recueilId){
+    var recueil = data.recueils[recueilId];
+    if(!recueil){ showView('view-dashboard'); renderDashboard(); return; }
+    var lessons = Object.keys(data.lessons).filter(function(id){ return data.lessons[id].recueilId === recueilId; }).map(function(id){ return data.lessons[id]; });
+    var root = document.getElementById('view-recueil');
+
+    var tilesHtml = lessons.length === 0
+      ? '<p style="color:var(--ink-soft);font-size:14px;">Ce recueil ne contient encore aucune leçon. Utilise les boutons ci-dessus pour en créer, ou "Ajouter une leçon existante".</p>'
+      : '<div class="grid">' + lessons.sort(function(a,b){ return b.createdAt - a.createdAt; }).map(function(l){
+          var pct = lastScorePct(l);
+          var pillClass = pct === null ? 'neutral' : (pct >= 70 ? '' : 'bad');
+          var pillText = pct === null ? 'Pas encore testée' : (pct + '% au dernier essai');
+          var isEx = l.contentType === 'exercices';
+          return '<div class="card-tile" data-id="' + l.id + '">' +
+            '<button class="del-btn" data-remove-from-recueil="' + l.id + '" aria-label="Retirer du recueil" title="Retirer du recueil">✕</button>' +
+            '<span class="tab">' + (isEx ? '🧮 ' : '') + esc(l.subject) + '</span>' +
+            '<div class="body">' +
+              '<h3>' + esc(l.title) + '</h3>' +
+              '<div class="meta-row"><span>' + l.cards.length + ' ' + (isEx ? 'exercice(s)' : 'cartes') + '</span><span class="score-pill ' + pillClass + '">' + pillText + '</span></div>' +
+              '<div class="tile-actions">' +
+                '<button class="btn primary small" data-start="' + l.id + '">Réviser</button>' +
+                '<button class="btn ghost small" data-hist="' + l.id + '">Historique</button>' +
+                '<button class="btn ghost small" data-manage="' + l.id + '">Gérer</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+
+    var totalCards = lessons.reduce(function(s,l){ return s + l.cards.length; }, 0);
+
+    root.innerHTML =
+      '<button class="back-link" id="recueil-back">← Retour au tableau de bord</button>' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px;">' +
+        '<div>' +
+          '<h1 class="title" style="font-size:26px;">📚 ' + esc(recueil.title) + '</h1>' +
+          '<p style="color:var(--ink-soft);font-family:var(--font-mono);font-size:12px;margin:4px 0 0;">' + esc(recueil.subject) + ' · ' + esc(recueil.level) + ' · ' + lessons.length + ' leçon(s) · ' + totalCards + ' cartes au total</p>' +
+        '</div>' +
+        '<button class="btn ghost" id="recueil-delete">🗑️ Supprimer ce recueil</button>' +
+      '</div>' +
+      '<div class="topbar-actions" style="margin-bottom:20px;flex-wrap:wrap;justify-content:flex-start;">' +
+        '<button class="btn ghost" id="recueil-new-ai">🤖 + Nouvelle flashcard avec l\'IA</button>' +
+        '<button class="btn ghost" id="recueil-add-existing">+ Ajouter une leçon existante</button>' +
+        (lessons.length ? '<button class="btn ghost" id="recueil-review-all">▶️ Réviser tout le recueil</button>' : '') +
+        '<button class="btn primary" id="recueil-new">+ Nouvelle flashcard</button>' +
+      '</div>' +
+      tilesHtml;
+
+    document.getElementById('recueil-back').addEventListener('click', function(){ showView('view-dashboard'); renderDashboard(); });
+    document.getElementById('recueil-new').addEventListener('click', function(){
+      pendingRecueilId = recueilId;
+      document.getElementById('btn-new').click();
+    });
+    document.getElementById('recueil-new-ai').addEventListener('click', function(){
+      pendingRecueilId = recueilId;
+      renderAIGenerator({});
+      showView('view-ai-generator');
+    });
+    document.getElementById('recueil-add-existing').addEventListener('click', function(){ openRecueilAddPicker(recueilId); });
+    var reviewBtn = document.getElementById('recueil-review-all');
+    if(reviewBtn) reviewBtn.addEventListener('click', function(){ startRecueilReview(recueilId); });
+    document.getElementById('recueil-delete').addEventListener('click', function(){
+      if(confirm('Supprimer ce recueil ? Les leçons qu\'il contient seront conservées, juste retirées du recueil.')){
+        lessons.forEach(function(l){ delete l.recueilId; });
+        delete data.recueils[recueilId];
+        saveData();
+        showView('view-dashboard');
+        renderDashboard();
+      }
+    });
+
+    root.querySelectorAll('[data-remove-from-recueil]').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        delete data.lessons[btn.getAttribute('data-remove-from-recueil')].recueilId;
+        saveData();
+        renderRecueilPage(recueilId);
+      });
+    });
+    root.querySelectorAll('[data-start]').forEach(function(btn){
+      btn.addEventListener('click', function(){ openQuizSetup(btn.getAttribute('data-start')); });
+    });
+    root.querySelectorAll('[data-hist]').forEach(function(btn){
+      btn.addEventListener('click', function(){ renderHistory(btn.getAttribute('data-hist')); showView('view-history'); });
+    });
+    root.querySelectorAll('[data-manage]').forEach(function(btn){
+      btn.addEventListener('click', function(){ renderManage(btn.getAttribute('data-manage')); showView('view-manage'); });
+    });
+  }
+
+  function openRecueilAddPicker(recueilId){
+    var listEl = document.getElementById('recueil-add-list');
+    var candidates = Object.keys(data.lessons).filter(function(id){ return !data.lessons[id].recueilId; }).map(function(id){ return data.lessons[id]; });
+    if(candidates.length === 0){
+      listEl.innerHTML = '<p style="color:var(--ink-soft);font-size:13px;">Aucune leçon disponible — toutes tes leçons sont déjà dans un recueil, ou tu n\'en as pas encore créé.</p>';
+    } else {
+      listEl.innerHTML = candidates.sort(function(a,b){ return b.createdAt - a.createdAt; }).map(function(l){
+        return '<div class="manage-row"><div class="qa"><div class="q">' + esc(l.title) + '</div><div class="a">' + esc(l.subject) + ' · ' + esc(l.level || 'Première') + ' · ' + l.cards.length + ' cartes</div></div>' +
+          '<button class="btn primary small" data-add-to-recueil="' + l.id + '">Ajouter</button></div>';
+      }).join('');
+      listEl.querySelectorAll('[data-add-to-recueil]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          data.lessons[btn.getAttribute('data-add-to-recueil')].recueilId = recueilId;
+          saveData();
+          document.getElementById('overlay-recueil-add').classList.remove('open');
+          renderRecueilPage(recueilId);
+        });
+      });
+    }
+    document.getElementById('overlay-recueil-add').classList.add('open');
+  }
+  document.getElementById('recueil-add-close').addEventListener('click', function(){ document.getElementById('overlay-recueil-add').classList.remove('open'); });
+  document.getElementById('overlay-recueil-add').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
+
+  /* ---------- recueil creation modal ---------- */
+  document.getElementById('btn-new-recueil').addEventListener('click', function(){
+    document.getElementById('recueil-title').value = '';
+    document.getElementById('recueil-subject').value = '';
+    document.getElementById('recueil-level').innerHTML = levelOptionsHtml(getLastLevel());
+    document.getElementById('recueil-error').classList.remove('show');
+    document.getElementById('overlay-recueil').classList.add('open');
+  });
+  document.getElementById('recueil-cancel').addEventListener('click', function(){ document.getElementById('overlay-recueil').classList.remove('open'); });
+  document.getElementById('overlay-recueil').addEventListener('click', function(e){ if(e.target === this) this.classList.remove('open'); });
+  document.getElementById('recueil-confirm').addEventListener('click', function(){
+    var title = document.getElementById('recueil-title').value.trim();
+    var subject = document.getElementById('recueil-subject').value.trim();
+    var level = document.getElementById('recueil-level').value;
+    var errBox = document.getElementById('recueil-error');
+    errBox.classList.remove('show');
+    if(!title){ errBox.textContent = 'Donne un titre au recueil.'; errBox.classList.add('show'); return; }
+    var recueil = { id: uid(), title: title, subject: subject || 'Général', level: level || 'Première', createdAt: Date.now() };
+    setLastLevel(recueil.level);
+    data.recueils[recueil.id] = recueil;
+    saveData();
+    document.getElementById('overlay-recueil').classList.remove('open');
+    renderRecueilPage(recueil.id);
+    showView('view-recueil');
+  });
+
+  /* ---------- combined recueil review (lightweight, ephemeral — no stats persisted) ---------- */
+  var recueilReview = null;
+  function startRecueilReview(recueilId){
+    var recueil = data.recueils[recueilId];
+    var combined = [];
+    Object.keys(data.lessons).forEach(function(id){
+      var l = data.lessons[id];
+      if(l.recueilId === recueilId){
+        l.cards.forEach(function(c){ combined.push({ q: c.q, a: c.a, lessonTitle: l.title }); });
+      }
+    });
+    if(combined.length === 0){ alert('Ce recueil ne contient aucune carte pour l\'instant.'); return; }
+    combined = shuffle(combined);
+    recueilReview = { recueilId: recueilId, recueilTitle: recueil.title, cards: combined, idx: 0, total: combined.length, success: 0, fail: 0 };
+    renderRecueilReviewCard();
+    showView('view-recueil-review');
+  }
+  function renderRecueilReviewCard(){
+    if(recueilReview.idx >= recueilReview.total){ renderRecueilReviewResult(); return; }
+    var card = recueilReview.cards[recueilReview.idx];
+    var root = document.getElementById('view-recueil-review');
+    root.innerHTML =
+      '<div class="quiz-wrap">' +
+        '<button class="back-link" id="rr-back">← Quitter la révision groupée</button>' +
+        '<div class="quiz-head"><h2>📚 ' + esc(recueilReview.recueilTitle) + ' — révision groupée</h2></div>' +
+        '<div class="progress-line"><span>Carte ' + (recueilReview.idx + 1) + '/' + recueilReview.total + '</span><span>' + recueilReview.success + ' réussi(s)</span></div>' +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + Math.round((recueilReview.idx / recueilReview.total) * 100) + '%;"></div></div>' +
+        '<div class="flip-stage">' +
+          '<div class="flip-card" id="rr-flip-card" tabindex="0" role="button">' +
+            '<div class="face front"><div class="eyebrow">' + esc(card.lessonTitle) + '</div><div class="content">' + esc(card.q) + '</div></div>' +
+            '<div class="face back"><div class="eyebrow">Réponse</div><div class="content">' + esc(card.a) + '</div>' +
+              '<div class="stamp success" id="rr-stamp-success">Réussi ✓</div>' +
+              '<div class="stamp fail" id="rr-stamp-fail">Échoué ✗</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="rr-controls"><button class="btn primary reveal-btn" id="rr-reveal">Voir la réponse</button></div>' +
+        '<p class="hint" style="margin-top:14px;text-align:center;">Mode libre : ce score n\'est pas enregistré dans tes statistiques.</p>' +
+      '</div>';
+    document.getElementById('rr-back').addEventListener('click', function(){
+      if(confirm('Quitter cette révision groupée ?')){
+        var rid = recueilReview.recueilId;
+        recueilReview = null;
+        renderRecueilPage(rid);
+        showView('view-recueil');
+      }
+    });
+    var revealed = false;
+    function reveal(){
+      if(revealed) return;
+      revealed = true;
+      document.getElementById('rr-flip-card').classList.add('flipped');
+      var controls = document.getElementById('rr-controls');
+      controls.innerHTML = '<div class="quiz-actions"><button class="btn action-fail" id="rr-fail">✗ Échoué</button><button class="btn action-success" id="rr-success">✓ Réussi</button></div>';
+      document.getElementById('rr-fail').addEventListener('click', function(){ answerRR(false); });
+      document.getElementById('rr-success').addEventListener('click', function(){ answerRR(true); });
+    }
+    document.getElementById('rr-reveal').addEventListener('click', reveal);
+    var flipEl = document.getElementById('rr-flip-card');
+    flipEl.addEventListener('click', reveal);
+    flipEl.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); reveal(); } });
+    renderMathIn(root);
+  }
+  function answerRR(success){
+    var stampEl = document.getElementById(success ? 'rr-stamp-success' : 'rr-stamp-fail');
+    if(stampEl) stampEl.classList.add('show');
+    if(success) recueilReview.success++; else recueilReview.fail++;
+    recueilReview.idx++;
+    setTimeout(renderRecueilReviewCard, success ? 420 : 620);
+  }
+  function renderRecueilReviewResult(){
+    var root = document.getElementById('view-recueil-review');
+    var pct = Math.round((recueilReview.success / recueilReview.total) * 100);
+    root.innerHTML =
+      '<div class="quiz-wrap">' +
+        '<div class="result-card">' +
+          '<div class="progress-line" style="justify-content:center;">' + esc(recueilReview.recueilTitle) + ' — révision groupée</div>' +
+          '<div class="result-score">' + recueilReview.success + ' / ' + recueilReview.total + '</div>' +
+          '<div class="result-pct">' + pct + '% — mode libre, non enregistré dans tes stats</div>' +
+          '<div class="result-actions">' +
+            '<button class="btn ghost" id="rr-res-back">Retour au recueil</button>' +
+            '<button class="btn primary" id="rr-res-again">Refaire</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    var rid = recueilReview.recueilId;
+    document.getElementById('rr-res-back').addEventListener('click', function(){ recueilReview = null; renderRecueilPage(rid); showView('view-recueil'); });
+    document.getElementById('rr-res-again').addEventListener('click', function(){ startRecueilReview(rid); });
+  }
+
   /* ---------- shared JSON parsing ---------- */
   function parseFlashcardsJSON(raw){
     raw = (raw || '').trim();
@@ -1379,7 +1692,7 @@
       if(!c || typeof c.q !== 'string' || typeof c.a !== 'string' || !c.q.trim() || !c.a.trim()){
         return { ok:false, error:'La carte n°' + (i+1) + ' doit avoir un champ "q" et "a" non vides.' };
       }
-      cards.push({ id: uid(), q: c.q.trim(), a: c.a.trim() });
+      cards.push({ id: uid(), q: c.q.trim(), a: c.a.trim(), difficulty: 'normal', failCount: 0, successStreak: 0, courseDate: dayStr(new Date()), timesReviewed: 0 });
     }
     return {
       ok:true,
@@ -1427,7 +1740,7 @@
     renderImportCardsList();
     overlayImport.classList.add('open');
   });
-  document.getElementById('import-cancel').addEventListener('click', function(){ overlayImport.classList.remove('open'); });
+  document.getElementById('import-cancel').addEventListener('click', function(){ pendingRecueilId = null; overlayImport.classList.remove('open'); });
   overlayImport.addEventListener('click', function(e){ if(e.target === overlayImport) overlayImport.classList.remove('open'); });
 
   document.getElementById('import-add-card').addEventListener('click', function(){
@@ -1464,16 +1777,24 @@
       level: document.getElementById('import-level').value || 'Première',
       title: document.getElementById('import-title').value.trim() || 'Leçon sans titre',
       subject: document.getElementById('import-subject').value.trim() || 'Général',
-      cards: importCards.map(function(c){ return { id: uid(), q: c.q, a: c.a, difficulty: 'normal', failCount: 0, successStreak: 0 }; }),
+      cards: importCards.map(function(c){ return { id: uid(), q: c.q, a: c.a, difficulty: 'normal', failCount: 0, successStreak: 0, courseDate: dayStr(new Date()), timesReviewed: 0 }; }),
       history: [],
       trash: [],
       createdAt: Date.now()
     };
+    if(pendingRecueilId && data.recueils[pendingRecueilId]) lesson.recueilId = pendingRecueilId;
     setLastLevel(lesson.level);
     data.lessons[lesson.id] = lesson;
     saveData();
     overlayImport.classList.remove('open');
-    renderDashboard();
+    if(pendingRecueilId){
+      var backTo = pendingRecueilId;
+      pendingRecueilId = null;
+      renderRecueilPage(backTo);
+      showView('view-recueil');
+    } else {
+      renderDashboard();
+    }
   });
 
   /* ---------- custom AI prompt builder ---------- */
@@ -1486,7 +1807,24 @@
     var lengthInstruction = lengthMap[o.answerLength] || lengthMap.moyenne;
 
     var contentInstruction;
-    if(o.contentType === 'ready'){
+    if(o.cardKind === 'exercices'){
+      if(o.contentType === 'ready'){
+        contentInstruction = "Je vais te donner des exercices que j'ai déjà rédigés moi-même, avec leur corrigé. Tu RESPECTES EXACTEMENT ce que j'ai écrit pour l'énoncé ET pour le corrigé : ne raccourcis pas, ne réécris pas, ne simplifie pas les étapes. Tu te contentes de les structurer en JSON (\"q\" = énoncé, \"a\" = corrigé complet). Le nombre de cartes = exactement le nombre d'exercices fournis.";
+      } else {
+        var countPartEx = o.questionCount
+          ? "Génère exactement " + o.questionCount + " exercices."
+          : "Le nombre d'exercices n'est pas plafonné : adapte-le à la richesse du cours pour couvrir les différents types de calculs/situations abordés (généralement entre 5 et 20 selon la longueur du cours).";
+        contentInstruction = "Je vais te donner un cours de mathématiques, physique ou chimie. Ta tâche : créer de VRAIS EXERCICES À RÉSOUDRE, PAS des flashcards de rappel instantané — dans ces matières, l'apprentissage c'est surtout de la pratique, pas du par-cœur.\n\n" +
+          countPartEx + "\n\n" +
+          "RÈGLES OBLIGATOIRES pour chaque exercice :\n\n" +
+          "- L'énoncé (\"q\") doit être un vrai problème à résoudre : application concrète d'une formule, d'une règle ou d'une méthode du cours (calcul, équation, conversion, raisonnement...). Contrairement à des flashcards, il est TOUT À FAIT normal et souhaitable que ça demande de poser un calcul sur papier.\n" +
+          "- Le corrigé (\"a\") doit être DÉTAILLÉ et ÉTAPE PAR ÉTAPE, comme un vrai corrigé de contrôle : montre chaque étape du raisonnement ou du calcul, pas juste le résultat final.\n" +
+          "- Varie la difficulté et le type d'exercice (application directe, problème à plusieurs étapes, cas particulier...) pour couvrir l'ensemble du cours.\n" +
+          "- Reste fidèle aux méthodes et notations utilisées dans le cours fourni, n'utilise pas une méthode différente de celle enseignée en classe.\n" +
+          "- Chaque énoncé doit être autonome et compréhensible seul (les exercices seront révisés dans le désordre), sans dépendre d'un exercice précédent.\n\n" +
+          "Tu n'inventes aucune donnée ou notion absente du cours fourni.";
+      }
+    } else if(o.contentType === 'ready'){
       contentInstruction = "Je vais te donner des questions/réponses que j'ai déjà rédigées moi-même. Tu RESPECTES EXACTEMENT ce que j'ai écrit : tu ne reformules JAMAIS mes questions ni mes réponses, tu ne corriges pas mon style, tu ne résumes pas, tu les recopies telles quelles dans les champs \"q\" et \"a\". Le nombre de cartes = exactement le nombre de questions que j'ai fournies, ni plus ni moins.";
     } else {
       var countPart = o.questionCount
@@ -1583,18 +1921,23 @@
         '<button class="back-link" id="ai-gen-back">← Retour</button>' +
         '<div class="quiz-head"><h2>🤖 Ajouter des flashcards avec l\'IA</h2></div>' +
         '<div class="setup-box">' +
+          '<div class="field"><label>Type de contenu</label>' +
+            '<div class="radio-row"><input type="radio" name="ai-card-kind" id="ai-kind-flashcards" value="flashcards"' + (prefill.cardKind === 'exercices' ? '' : ' checked') + '><label for="ai-kind-flashcards">Flashcards — rappel instantané (histoire, langues, définitions...)</label></div>' +
+            '<div class="radio-row"><input type="radio" name="ai-card-kind" id="ai-kind-exercices" value="exercices"' + (prefill.cardKind === 'exercices' ? ' checked' : '') + '><label for="ai-kind-exercices">Exercices — problèmes à résoudre avec corrigé détaillé (maths, physique, chimie)</label></div>' +
+          '</div>' +
+
           '<div class="field"><label>Niveau</label><select id="ai-level" style="width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:4px;font-family:var(--font-body);font-size:14px;background:var(--paper-card);color:var(--ink);">' + levelOptionsHtml(prefill.level || getLastLevel()) + '</select></div>' +
           '<div class="field"><label>Titre (optionnel)</label><input type="text" id="ai-title" placeholder="Laisse vide pour que l\'IA le déduise" value="' + esc(prefill.title || '') + '"></div>' +
           '<div class="field"><label>Matière (optionnel)</label><input type="text" id="ai-subject" placeholder="Laisse vide pour que l\'IA la déduise" value="' + esc(prefill.subject || '') + '"></div>' +
 
           '<div class="field"><label>Tu partages...</label>' +
-            '<div class="radio-row"><input type="radio" name="ai-content-type" id="ai-type-raw" value="raw" checked><label for="ai-type-raw">Un cours brut (l\'IA invente les questions)</label></div>' +
-            '<div class="radio-row"><input type="radio" name="ai-content-type" id="ai-type-ready" value="ready"><label for="ai-type-ready">Des questions/réponses déjà rédigées</label></div>' +
+            '<div class="radio-row"><input type="radio" name="ai-content-type" id="ai-type-raw" value="raw" checked><label for="ai-type-raw" id="ai-type-raw-label">Un cours brut (l\'IA invente les questions)</label></div>' +
+            '<div class="radio-row"><input type="radio" name="ai-content-type" id="ai-type-ready" value="ready"><label for="ai-type-ready" id="ai-type-ready-label">Des questions/réponses déjà rédigées</label></div>' +
           '</div>' +
 
-          '<div class="field" id="ai-count-field"><label>Nombre de questions souhaité (laisse vide = l\'IA juge selon la longueur du cours)</label><input type="text" id="ai-count" placeholder="Ex: 20"></div>' +
+          '<div class="field" id="ai-count-field"><label id="ai-count-label">Nombre de questions souhaité (laisse vide = l\'IA juge selon la longueur du cours)</label><input type="text" id="ai-count" placeholder="Ex: 20"></div>' +
 
-          '<div class="field"><label>Longueur des réponses</label>' +
+          '<div class="field" id="ai-length-field"><label>Longueur des réponses</label>' +
             '<div class="radio-row"><input type="radio" name="ai-length" id="ai-len-short" value="courte"><label for="ai-len-short">Courtes</label></div>' +
             '<div class="radio-row"><input type="radio" name="ai-length" id="ai-len-medium" value="moyenne" checked><label for="ai-len-medium">Moyennes</label></div>' +
             '<div class="radio-row"><input type="radio" name="ai-length" id="ai-len-long" value="longue"><label for="ai-len-long">Longues</label></div>' +
@@ -1606,20 +1949,44 @@
         '</div>' +
       '</div>';
 
-    document.getElementById('ai-gen-back').addEventListener('click', function(){ showView('view-dashboard'); renderDashboard(); });
+    document.getElementById('ai-gen-back').addEventListener('click', function(){
+      if(pendingRecueilId){
+        var backTo = pendingRecueilId;
+        pendingRecueilId = null;
+        renderRecueilPage(backTo);
+        showView('view-recueil');
+      } else {
+        showView('view-dashboard'); renderDashboard();
+      }
+    });
 
     var typeReady = document.getElementById('ai-type-ready');
     var typeRaw = document.getElementById('ai-type-raw');
     var countField = document.getElementById('ai-count-field');
+    var lengthField = document.getElementById('ai-length-field');
+    var kindExercices = document.getElementById('ai-kind-exercices');
+    var kindFlashcards = document.getElementById('ai-kind-flashcards');
+
+    function syncForKind(){
+      var isExercices = kindExercices.checked;
+      document.getElementById('ai-type-raw-label').textContent = isExercices ? 'Un cours brut (l\'IA invente les exercices)' : 'Un cours brut (l\'IA invente les questions)';
+      document.getElementById('ai-type-ready-label').textContent = isExercices ? 'Des exercices déjà rédigés, avec corrigé' : 'Des questions/réponses déjà rédigées';
+      document.getElementById('ai-count-label').textContent = isExercices ? 'Nombre d\'exercices souhaité (laisse vide = l\'IA juge selon le cours)' : 'Nombre de questions souhaité (laisse vide = l\'IA juge selon la longueur du cours)';
+      lengthField.style.display = isExercices ? 'none' : 'block';
+    }
     function syncCountVisibility(){ countField.style.display = typeReady.checked ? 'none' : 'block'; }
     typeReady.addEventListener('change', syncCountVisibility);
     typeRaw.addEventListener('change', syncCountVisibility);
+    kindExercices.addEventListener('change', syncForKind);
+    kindFlashcards.addEventListener('change', syncForKind);
     syncCountVisibility();
+    syncForKind();
 
     document.getElementById('ai-get-prompt').addEventListener('click', function(){
       var level = document.getElementById('ai-level').value;
       var title = document.getElementById('ai-title').value.trim();
       var subject = document.getElementById('ai-subject').value.trim();
+      var cardKind = kindExercices.checked ? 'exercices' : 'flashcards';
       setLastLevel(level);
       var countRaw = document.getElementById('ai-count').value.trim();
       var count = countRaw ? parseInt(countRaw, 10) : null;
@@ -1627,12 +1994,13 @@
         level: level,
         title: title,
         subject: subject,
+        cardKind: cardKind,
         contentType: typeReady.checked ? 'ready' : 'raw',
         questionCount: (count && count > 0) ? count : null,
         answerLength: document.querySelector('input[name="ai-length"]:checked').value,
         note: document.getElementById('ai-note').value.trim()
       });
-      renderAIPromptPage({ level: level, title: title, subject: subject, text: text });
+      renderAIPromptPage({ level: level, title: title, subject: subject, cardKind: cardKind, text: text });
     });
   }
 
@@ -1666,7 +2034,7 @@
     document.getElementById('ai-prompt-output').value = state.text;
 
     document.getElementById('ai-prompt-back').addEventListener('click', function(){
-      renderAIGenerator({ level: state.level, title: state.title, subject: state.subject });
+      renderAIGenerator({ level: state.level, title: state.title, subject: state.subject, cardKind: state.cardKind });
     });
 
     document.getElementById('ai-copy-prompt-btn').addEventListener('click', function(){
@@ -1700,16 +2068,25 @@
         level: finalLevel,
         title: finalTitle,
         subject: finalSubject,
+        contentType: state.cardKind === 'exercices' ? 'exercices' : 'flashcards',
         cards: result.cards,
         history: [],
         trash: [],
         createdAt: Date.now()
       };
+      if(pendingRecueilId && data.recueils[pendingRecueilId]) lesson.recueilId = pendingRecueilId;
       setLastLevel(finalLevel);
       data.lessons[lesson.id] = lesson;
       saveData();
-      showView('view-dashboard');
-      renderDashboard();
+      if(pendingRecueilId){
+        var backTo = pendingRecueilId;
+        pendingRecueilId = null;
+        renderRecueilPage(backTo);
+        showView('view-recueil');
+      } else {
+        showView('view-dashboard');
+        renderDashboard();
+      }
     });
   }
 
@@ -1760,33 +2137,37 @@
 
   /* ---------- quiz setup ---------- */
   var session = null;
+  var pendingRecueilId = null;
 
   function openQuizSetup(lessonId){
     var lesson = data.lessons[lessonId];
+    var isExercices = lesson.contentType === 'exercices';
     var lastHist = lesson.history.length ? lesson.history[lesson.history.length-1] : null;
     var hasMisses = lastHist && lastHist.missedCardIds && lastHist.missedCardIds.length > 0;
     var easyCount = lesson.cards.filter(function(c){ return c.difficulty === 'facile'; }).length;
+    var cardWord = isExercices ? 'exercice(s)' : 'carte(s)';
 
     var root = document.getElementById('view-quiz');
     root.innerHTML =
       '<div class="quiz-wrap">' +
         '<button class="back-link" id="quiz-back">← Retour au tableau de bord</button>' +
-        '<div class="quiz-head"><h2>' + esc(lesson.title) + '</h2></div>' +
+        '<div class="quiz-head"><h2>' + esc(lesson.title) + (isExercices ? ' <span class="badge badge-review" style="vertical-align:middle;">Exercices</span>' : '') + '</h2></div>' +
         '<div class="setup-box">' +
-          '<div class="toggle-row"><div><div class="label">Mélanger l\'ordre des cartes</div><div class="desc">Un ordre différent à chaque essai</div></div>' +
+          '<div class="toggle-row"><div><div class="label">Mélanger l\'ordre des ' + cardWord + '</div><div class="desc">Un ordre différent à chaque essai</div></div>' +
             '<label class="switch"><input type="checkbox" id="opt-shuffle"><span class="slider"></span></label></div>' +
           (hasMisses ?
-          '<div class="toggle-row"><div><div class="label">Réviser seulement mes fautes</div><div class="desc">Ne repose que les ' + lastHist.missedCardIds.length + ' cartes ratées au dernier essai</div></div>' +
+          '<div class="toggle-row"><div><div class="label">Réviser seulement mes fautes</div><div class="desc">Ne repose que les ' + lastHist.missedCardIds.length + ' ' + cardWord + ' ratés au dernier essai</div></div>' +
             '<label class="switch"><input type="checkbox" id="opt-misses"><span class="slider"></span></label></div>' : '') +
-          '<div class="toggle-row"><div><div class="label">Mode réponse écrite</div><div class="desc">Tape ta réponse au lieu de retourner la carte</div></div>' +
-            '<label class="switch"><input type="checkbox" id="opt-written"><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Mode réponse écrite</div><div class="desc">' + (isExercices ? 'Résous sur papier, puis compare avec le corrigé' : 'Tape ta réponse au lieu de retourner la carte') + '</div></div>' +
+            '<label class="switch"><input type="checkbox" id="opt-written"' + (isExercices ? ' checked' : '') + '><span class="slider"></span></label></div>' +
+          (isExercices ? '' :
           '<div class="toggle-row"><div><div class="label">Cartes inversées</div><div class="desc">Affiche la réponse, retrouve la question</div></div>' +
-            '<label class="switch"><input type="checkbox" id="opt-reversed"><span class="slider"></span></label></div>' +
-          '<div class="toggle-row"><div><div class="label">Suivi de la difficulté</div><div class="desc">Marque auto. "difficile" (3 échecs de suite) et "facile" (5 réussites de suite)</div></div>' +
+            '<label class="switch"><input type="checkbox" id="opt-reversed"><span class="slider"></span></label></div>') +
+          '<div class="toggle-row"><div><div class="label">Suivi de la difficulté</div><div class="desc">Marque auto. "difficile" (3 échecs) et "facile" (4 réussites) entre les révisions</div></div>' +
             '<label class="switch"><input type="checkbox" id="opt-difficulty" checked><span class="slider"></span></label></div>' +
-          '<div class="toggle-row"><div><div class="label">Inclure les cartes faciles</div><div class="desc">' + (easyCount ? easyCount + ' carte(s) déjà maîtrisée(s), exclues par défaut' : 'Aucune carte facile pour l\'instant') + '</div></div>' +
+          '<div class="toggle-row"><div><div class="label">Inclure les ' + cardWord + ' faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisé(s), exclu(s) par défaut' : 'Aucun pour l\'instant') + '</div></div>' +
             '<label class="switch"><input type="checkbox" id="opt-easy"><span class="slider"></span></label></div>' +
-          '<div style="margin-top:20px;"><button class="btn primary" id="quiz-start" style="width:100%;">Commencer (' + lesson.cards.length + ' cartes)</button></div>' +
+          '<div style="margin-top:20px;"><button class="btn primary" id="quiz-start" style="width:100%;">Commencer (' + lesson.cards.length + ' ' + cardWord + ')</button></div>' +
         '</div>' +
       '</div>';
 
@@ -1804,7 +2185,7 @@
         n = lesson.cards.length;
         if(difficultyToggle.checked && !easyToggle.checked) n -= easyCount;
       }
-      startBtn.textContent = 'Commencer (' + Math.max(n,0) + ' cartes)';
+      startBtn.textContent = 'Commencer (' + Math.max(n,0) + ' ' + cardWord + ')';
     }
     if(missesToggle) missesToggle.addEventListener('change', updateCount);
     difficultyToggle.addEventListener('change', updateCount);
@@ -1815,7 +2196,7 @@
         shuffle: document.getElementById('opt-shuffle').checked,
         missesOnly: missesToggle ? missesToggle.checked : false,
         written: document.getElementById('opt-written').checked,
-        reversed: document.getElementById('opt-reversed').checked,
+        reversed: isExercices ? false : document.getElementById('opt-reversed').checked,
         difficultyTracking: difficultyToggle.checked,
         includeEasy: easyToggle.checked
       });
@@ -1857,6 +2238,7 @@
       written: opts.written,
       reversed: opts.reversed,
       difficultyTracking: opts.difficultyTracking,
+      isExercices: lesson.contentType === 'exercices',
       bonusRepeated: {},
       attemptCounts: {}
     };
@@ -1886,8 +2268,8 @@
 
     var frontText = session.reversed ? card.a : card.q;
     var backText = session.reversed ? card.q : card.a;
-    var frontLabel = session.reversed ? 'Retrouve la question' : 'Question';
-    var backLabel = session.reversed ? 'Question' : 'Réponse';
+    var frontLabel = session.isExercices ? 'Exercice' : (session.reversed ? 'Retrouve la question' : 'Question');
+    var backLabel = session.isExercices ? 'Corrigé' : (session.reversed ? 'Question' : 'Réponse');
     var diffBadge = '';
     if(session.difficultyTracking && card.difficulty && card.difficulty !== 'normal'){
       diffBadge = ' <span class="badge ' + (card.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '">' + (card.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>';
@@ -1900,7 +2282,7 @@
           '<div class="face" style="position:static;margin-bottom:16px;">' +
             '<div class="eyebrow">' + frontLabel + diffBadge + '</div><div class="content">' + esc(frontText) + '</div>' +
           '</div>' +
-          '<textarea id="written-answer" placeholder="Écris ta réponse ici..." rows="4"></textarea>' +
+          '<textarea id="written-answer" placeholder="' + (session.isExercices ? 'Résous sur papier, puis note ici où tu en es (optionnel)...' : 'Écris ta réponse ici...') + '" rows="4"></textarea>' +
           '<div id="written-reveal-box"></div>' +
         '</div>';
     } else {
@@ -1925,7 +2307,7 @@
         '<div class="progress-track"><div class="progress-fill" style="width:' + Math.round((masteredCount/session.total)*100) + '%;"></div></div>' +
         bodyHtml +
         '<div id="quiz-controls">' +
-          '<button class="btn primary reveal-btn" id="btn-reveal">' + (session.written ? 'Valider ma réponse' : 'Voir la réponse') + '</button>' +
+          '<button class="btn primary reveal-btn" id="btn-reveal">' + (session.written ? (session.isExercices ? 'Voir le corrigé' : 'Valider ma réponse') : (session.isExercices ? 'Voir le corrigé' : 'Voir la réponse')) + '</button>' +
         '</div>' +
       '</div>';
 
@@ -1941,7 +2323,7 @@
         document.getElementById('written-answer').disabled = true;
         document.getElementById('written-reveal-box').innerHTML =
           '<div class="face" style="position:static;margin-top:12px;background:#FCF9F1;">' +
-            '<div class="eyebrow">' + backLabel + ' attendue</div><div class="content">' + esc(backText) + '</div>' +
+            '<div class="eyebrow">' + (session.isExercices ? 'Corrigé' : backLabel + ' attendue') + '</div><div class="content">' + esc(backText) + '</div>' +
           '</div>' +
           '<p style="font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);margin-top:10px;">' +
           (typed ? 'Ta réponse : ' + esc(typed) : 'Tu n\'as rien écrit.') + '</p>';
@@ -2005,9 +2387,12 @@
       var result = session.results[id];
       if(result === 'success') score++;
       else if(result === 'fail') missedCardIds.push(id);
-      if(session.difficultyTracking && result){
+      if(result){
         var card = cardById(id);
-        if(card) updateCardDifficultyForSession(card, result);
+        if(card){
+          card.timesReviewed = (card.timesReviewed || 0) + 1;
+          if(session.difficultyTracking) updateCardDifficultyForSession(card, result);
+        }
       }
     });
     var entry = { date: new Date().toISOString(), score: score, total: session.total, mode: session.mode, missedCardIds: missedCardIds };
@@ -2104,21 +2489,46 @@
   }
 
   /* ---------- manage cards ---------- */
+  function formatCourseDateLabel(ds){
+    var d = new Date(ds + 'T00:00:00');
+    if(isNaN(d.getTime())) return ds;
+    return 'Cours du ' + d.toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
+  }
+  function buildManageCardRow(c){
+    var diffBadge = c.difficulty && c.difficulty !== 'normal'
+      ? '<span class="badge ' + (c.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '" style="margin-bottom:6px;">' + (c.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>'
+      : '';
+    return '<div class="manage-row">' +
+      '<div class="qa">' + diffBadge + '<div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' +
+        '<button class="manage-diff-toggle" data-diff-toggle="' + c.id + '">' + (c.difficulty === 'difficile' ? 'Repasser normal' : 'Marquer difficile') + '</button>' +
+      '</div>' +
+      '<button class="manage-del" data-card-del="' + c.id + '" aria-label="Mettre cette carte à la corbeille" title="Mettre à la corbeille">🗑️</button>' +
+    '</div>';
+  }
+
   function renderManage(lessonId){
     var lesson = data.lessons[lessonId];
     purgeExpiredTrash();
     var root = document.getElementById('view-manage');
-    var rowsHtml = lesson.cards.map(function(c){
-      var diffBadge = c.difficulty && c.difficulty !== 'normal'
-        ? '<span class="badge ' + (c.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '" style="margin-bottom:6px;">' + (c.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>'
-        : '';
-      return '<div class="manage-row">' +
-        '<div class="qa">' + diffBadge + '<div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' +
-          '<button class="manage-diff-toggle" data-diff-toggle="' + c.id + '">' + (c.difficulty === 'difficile' ? 'Repasser normal' : 'Marquer difficile') + '</button>' +
-        '</div>' +
-        '<button class="manage-del" data-card-del="' + c.id + '" aria-label="Mettre cette carte à la corbeille" title="Mettre à la corbeille">🗑️</button>' +
+
+    var groups = {};
+    lesson.cards.forEach(function(c){
+      var key = c.courseDate || 'sans-date';
+      if(!groups[key]) groups[key] = [];
+      groups[key].push(c);
+    });
+    var sortedDates = Object.keys(groups).sort();
+    var rowsHtml = sortedDates.map(function(ds){
+      var groupCards = groups[ds];
+      var avgReviewed = groupCards.reduce(function(s,c){ return s + (c.timesReviewed || 0); }, 0) / groupCards.length;
+      var avgLabel = (Math.round(avgReviewed * 10) / 10);
+      return '<div class="course-date-group">' +
+        '<div class="course-date-header">📅 ' + esc(ds === 'sans-date' ? 'Sans date' : formatCourseDateLabel(ds)) + ' — ' + groupCards.length + ' carte(s) · révisé en moyenne ' + avgLabel + ' fois</div>' +
+        groupCards.map(buildManageCardRow).join('') +
       '</div>';
     }).join('');
+
+    var todayStr = dayStr(new Date());
     root.innerHTML =
       '<div class="quiz-wrap">' +
         '<button class="back-link" id="manage-back">← Retour au tableau de bord</button>' +
@@ -2139,6 +2549,7 @@
           '<div class="add-card-box">' +
             '<div class="field"><label>Nouvelle question</label><textarea id="new-card-q" placeholder="Question..."></textarea></div>' +
             '<div class="field"><label>Réponse</label><textarea id="new-card-a" placeholder="Réponse..."></textarea></div>' +
+            '<div class="field"><label>Date du cours</label><input type="date" id="new-card-date" value="' + todayStr + '"></div>' +
             '<button class="btn primary small" id="manage-add">+ Ajouter cette carte</button>' +
           '</div>' +
         '</div>' +
@@ -2238,9 +2649,10 @@
     document.getElementById('manage-add').addEventListener('click', function(){
       var qEl = document.getElementById('new-card-q');
       var aEl = document.getElementById('new-card-a');
+      var dateEl = document.getElementById('new-card-date');
       var q = qEl.value.trim(), a = aEl.value.trim();
       if(!q || !a) return;
-      lesson.cards.push({ id: uid(), q: q, a: a });
+      lesson.cards.push({ id: uid(), q: q, a: a, courseDate: dateEl.value || dayStr(new Date()), timesReviewed: 0 });
       saveData();
       renderManage(lessonId);
     });
