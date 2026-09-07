@@ -76,7 +76,7 @@
   .sync-status{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-soft);}
   .sync-status.ok{color:var(--accent-teal);}
   .sync-status.error{color:var(--accent-red);}
-  .user-info{font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);align-self:center;}
+  .user-info{font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);align-self:center;margin-left:6px;}
   .streak-pill{
     font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--accent-gold);
     background:var(--accent-red-soft);padding:3px 10px;border-radius:20px;
@@ -140,7 +140,7 @@
     padding:4px 10px;border-radius:20px;margin:3px 4px 3px 0;
   }
   h1.title{font-family:var(--font-display);font-weight:900;font-size:30px;margin:0;letter-spacing:-.01em;}
-  .topbar-actions{display:flex;gap:10px;flex-wrap:wrap;}
+  .topbar-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
   .btn{
     border:1px solid var(--ink);background:transparent;color:var(--ink);
     font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:var(--radius);
@@ -197,6 +197,7 @@
   .manage-row .qa{flex:1;font-family:var(--font-read);font-size:14.5px;line-height:1.5;}
   .manage-row .qa .q{color:var(--ink);font-weight:600;}
   .manage-row .qa .a{color:var(--ink-soft);margin-top:2px;}
+  .manage-row .qa .qa-stats{font-family:var(--font-mono);font-size:11px;color:var(--ink-soft);margin-top:6px;}
   .written-box textarea{
     width:100%;min-height:90px;font-family:var(--font-body);font-size:15px;padding:12px;
     border:1px solid var(--rule);border-radius:4px;resize:vertical;background:var(--paper-card);color:var(--ink);
@@ -265,6 +266,10 @@
     font-size:15px;width:26px;height:26px;border-radius:50%;
   }
   .del-btn:hover{background:var(--accent-red-soft);color:var(--accent-red);}
+  .review-count-badge{
+    position:absolute;top:8px;right:38px;font-family:var(--font-mono);font-size:11px;color:var(--ink-soft);
+    background:var(--paper);border:1px solid var(--rule);padding:3px 8px;border-radius:20px;
+  }
 
   /* modal */
   .overlay{
@@ -346,6 +351,7 @@
   .quiz-actions{display:flex;gap:12px;justify-content:center;}
   .quiz-actions button{flex:1;max-width:220px;}
   .action-fail{background:var(--accent-red-soft);border-color:var(--accent-red);color:var(--accent-red);}
+  .quiz-actions .btn:disabled{opacity:.4;cursor:not-allowed;}
   .action-fail:hover{background:var(--accent-red);color:#fff;}
   .action-success{background:var(--accent-teal-soft);border-color:var(--accent-teal);color:var(--accent-teal);}
   .action-success:hover{background:var(--accent-teal);color:#fff;}
@@ -370,7 +376,8 @@
   .chart-wrap{background:var(--paper-card);border:1px solid var(--rule);border-radius:6px;padding:18px;margin-top:18px;}
   .chart-wrap h4{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 10px;}
 
-  .back-link{display:inline-flex;align-items:center;gap:6px;color:var(--ink-soft);font-size:13px;margin-bottom:18px;background:none;border:none;font-family:var(--font-mono);}
+  .back-link{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-size:16px;font-weight:700;margin-bottom:18px;background:none;border:none;font-family:var(--font-mono);}
+  .back-link:hover{color:var(--accent-red);}
   .back-link:hover{color:var(--ink);}
 
   .view{display:none;}
@@ -392,11 +399,11 @@
     <h1 class="title">Cartothèque</h1>
     <span class="streak-pill" id="streak-pill" style="display:none;"></span>
     <span class="sync-status" id="sync-status"></span>
+    <span class="user-info" id="user-info" style="display:none;"></span>
+    <button class="btn ghost small" id="btn-logout" style="display:none;">Se déconnecter</button>
   </div>
   <div class="topbar-actions">
-    <span class="user-info" id="user-info" style="display:none;"></span>
     <button class="btn ghost icon-btn" id="btn-theme" title="Mode sombre">🌙</button>
-    <button class="btn ghost" id="btn-logout" style="display:none;">Se déconnecter</button>
     <button class="btn primary" id="btn-google-login">Se connecter avec Google</button>
     <button class="btn ghost" id="btn-pseudo-login">Se connecter avec un pseudo</button>
 
@@ -644,6 +651,8 @@
           delete c.consecutiveSuccess;
           if(!c.courseDate) c.courseDate = dayStr(new Date(lesson.createdAt || Date.now()));
           if(typeof c.timesReviewed !== 'number') c.timesReviewed = 0;
+          if(typeof c.totalSuccess !== 'number') c.totalSuccess = 0;
+          if(typeof c.totalFail !== 'number') c.totalFail = 0;
         });
       }
     });
@@ -1390,6 +1399,7 @@
           var isEx = l.contentType === 'exercices';
           html += '<div class="card-tile" data-id="' + l.id + '">' +
             '<button class="del-btn" data-del="' + l.id + '" aria-label="Supprimer">✕</button>' +
+            '<span class="review-count-badge" title="Nombre de révisions">🔁 ' + l.history.length + '</span>' +
             '<span class="tab">' + (isEx ? '🧮 ' : '') + esc(subject) + '</span>' +
             '<div class="body">' +
               '<h3>' + esc(l.title) + '</h3>' +
@@ -1461,6 +1471,7 @@
           var isEx = l.contentType === 'exercices';
           return '<div class="card-tile" data-id="' + l.id + '">' +
             '<button class="del-btn" data-remove-from-recueil="' + l.id + '" aria-label="Retirer du recueil" title="Retirer du recueil">✕</button>' +
+            '<span class="review-count-badge" title="Nombre de révisions">🔁 ' + l.history.length + '</span>' +
             '<span class="tab">' + (isEx ? '🧮 ' : '') + esc(l.subject) + '</span>' +
             '<div class="body">' +
               '<h3>' + esc(l.title) + '</h3>' +
@@ -1505,7 +1516,7 @@
     });
     document.getElementById('recueil-add-existing').addEventListener('click', function(){ openRecueilAddPicker(recueilId); });
     var reviewBtn = document.getElementById('recueil-review-all');
-    if(reviewBtn) reviewBtn.addEventListener('click', function(){ startRecueilReview(recueilId); });
+    if(reviewBtn) reviewBtn.addEventListener('click', function(){ openRecueilReviewSetup(recueilId); });
     document.getElementById('recueil-delete').addEventListener('click', function(){
       if(confirm('Supprimer ce recueil ? Les leçons qu\'il contient seront conservées, juste retirées du recueil.')){
         lessons.forEach(function(l){ delete l.recueilId; });
@@ -1585,45 +1596,132 @@
     showView('view-recueil');
   });
 
-  /* ---------- combined recueil review (lightweight, ephemeral — no stats persisted) ---------- */
+  /* ---------- combined recueil review (real cards: difficulty tracking persists; per-lesson score history is not touched) ---------- */
   var recueilReview = null;
-  function startRecueilReview(recueilId){
+
+  function openRecueilReviewSetup(recueilId){
+    var recueil = data.recueils[recueilId];
+    var allCards = [];
+    Object.keys(data.lessons).forEach(function(id){
+      var l = data.lessons[id];
+      if(l.recueilId === recueilId) l.cards.forEach(function(c){ allCards.push(c); });
+    });
+    var easyCount = allCards.filter(function(c){ return c.difficulty === 'facile'; }).length;
+
+    var root = document.getElementById('view-recueil-review');
+    root.innerHTML =
+      '<div class="quiz-wrap">' +
+        '<button class="back-link" id="rr-setup-back">← Retour au recueil</button>' +
+        '<div class="quiz-head"><h2>📚 ' + esc(recueil.title) + ' — révision groupée</h2></div>' +
+        '<div class="setup-box">' +
+          '<div class="toggle-row"><div><div class="label">Mélanger l\'ordre des cartes</div><div class="desc">Un ordre différent à chaque essai</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-shuffle" checked><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Mode réponse écrite</div><div class="desc">Tape ta réponse au lieu de retourner la carte</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-written"><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Cartes inversées</div><div class="desc">Affiche la réponse, retrouve la question</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-reversed"><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Suivi de la difficulté</div><div class="desc">Marque auto. "difficile" (3 échecs) et "facile" (4 réussites) entre les révisions</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-difficulty" checked><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Inclure les cartes faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisée(s), exclues par défaut' : 'Aucune pour l\'instant') + '</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-easy"><span class="slider"></span></label></div>' +
+          '<div style="margin-top:20px;"><button class="btn primary" id="rr-setup-start" style="width:100%;">Commencer (' + allCards.length + ' cartes)</button></div>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById('rr-setup-back').addEventListener('click', function(){ renderRecueilPage(recueilId); showView('view-recueil'); });
+
+    var diffToggle = document.getElementById('rr-opt-difficulty');
+    var easyToggle = document.getElementById('rr-opt-easy');
+    var startBtn = document.getElementById('rr-setup-start');
+    function updateCount(){
+      var n = allCards.length;
+      if(diffToggle.checked && !easyToggle.checked) n -= easyCount;
+      startBtn.textContent = 'Commencer (' + Math.max(n,0) + ' cartes)';
+    }
+    diffToggle.addEventListener('change', updateCount);
+    easyToggle.addEventListener('change', updateCount);
+
+    startBtn.addEventListener('click', function(){
+      startRecueilReview(recueilId, {
+        shuffle: document.getElementById('rr-opt-shuffle').checked,
+        written: document.getElementById('rr-opt-written').checked,
+        reversed: document.getElementById('rr-opt-reversed').checked,
+        difficultyTracking: diffToggle.checked,
+        includeEasy: easyToggle.checked
+      });
+    });
+  }
+
+  function startRecueilReview(recueilId, opts){
     var recueil = data.recueils[recueilId];
     var combined = [];
     Object.keys(data.lessons).forEach(function(id){
       var l = data.lessons[id];
       if(l.recueilId === recueilId){
-        l.cards.forEach(function(c){ combined.push({ q: c.q, a: c.a, lessonTitle: l.title }); });
+        l.cards.forEach(function(c){
+          if(opts.difficultyTracking && !opts.includeEasy && c.difficulty === 'facile') return;
+          combined.push({ card: c, lessonTitle: l.title });
+        });
       }
     });
-    if(combined.length === 0){ alert('Ce recueil ne contient aucune carte pour l\'instant.'); return; }
-    combined = shuffle(combined);
-    recueilReview = { recueilId: recueilId, recueilTitle: recueil.title, cards: combined, idx: 0, total: combined.length, success: 0, fail: 0 };
+    if(combined.length === 0){ alert('Aucune carte à réviser avec ces réglages.'); return; }
+    if(opts.shuffle) combined = shuffle(combined);
+    recueilReview = {
+      recueilId: recueilId, recueilTitle: recueil.title,
+      queue: combined, idx: 0, total: combined.length, success: 0, fail: 0,
+      written: opts.written, reversed: opts.reversed, difficultyTracking: opts.difficultyTracking
+    };
     renderRecueilReviewCard();
     showView('view-recueil-review');
   }
+
   function renderRecueilReviewCard(){
     if(recueilReview.idx >= recueilReview.total){ renderRecueilReviewResult(); return; }
-    var card = recueilReview.cards[recueilReview.idx];
+    var entry = recueilReview.queue[recueilReview.idx];
+    var card = entry.card;
+    var frontText = recueilReview.reversed ? card.a : card.q;
+    var backText = recueilReview.reversed ? card.q : card.a;
+    var frontLabel = recueilReview.reversed ? 'Retrouve la question' : 'Question';
+    var backLabel = recueilReview.reversed ? 'Question' : 'Réponse';
+    var diffBadge = '';
+    if(recueilReview.difficultyTracking && card.difficulty && card.difficulty !== 'normal'){
+      diffBadge = ' <span class="badge ' + (card.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '">' + (card.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>';
+    }
+
     var root = document.getElementById('view-recueil-review');
+    var bodyHtml;
+    if(recueilReview.written){
+      bodyHtml =
+        '<div class="written-box">' +
+          '<div class="face" style="position:static;margin-bottom:16px;">' +
+            '<div class="eyebrow">' + esc(entry.lessonTitle) + ' · ' + frontLabel + diffBadge + '</div><div class="content">' + esc(frontText) + '</div>' +
+          '</div>' +
+          '<textarea id="rr-written-answer" placeholder="Écris ta réponse ici..." rows="4"></textarea>' +
+          '<div id="rr-written-reveal-box"></div>' +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="flip-stage">' +
+          '<div class="flip-card" id="rr-flip-card" tabindex="0" role="button">' +
+            '<div class="face front"><div class="eyebrow">' + esc(entry.lessonTitle) + ' · ' + frontLabel + diffBadge + '</div><div class="content">' + esc(frontText) + '</div></div>' +
+            '<div class="face back"><div class="eyebrow">' + backLabel + '</div><div class="content">' + esc(backText) + '</div>' +
+              '<div class="stamp success" id="rr-stamp-success">Réussi ✓</div>' +
+              '<div class="stamp fail" id="rr-stamp-fail">Échoué ✗</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+
     root.innerHTML =
       '<div class="quiz-wrap">' +
         '<button class="back-link" id="rr-back">← Quitter la révision groupée</button>' +
         '<div class="quiz-head"><h2>📚 ' + esc(recueilReview.recueilTitle) + ' — révision groupée</h2></div>' +
         '<div class="progress-line"><span>Carte ' + (recueilReview.idx + 1) + '/' + recueilReview.total + '</span><span>' + recueilReview.success + ' réussi(s)</span></div>' +
         '<div class="progress-track"><div class="progress-fill" style="width:' + Math.round((recueilReview.idx / recueilReview.total) * 100) + '%;"></div></div>' +
-        '<div class="flip-stage">' +
-          '<div class="flip-card" id="rr-flip-card" tabindex="0" role="button">' +
-            '<div class="face front"><div class="eyebrow">' + esc(card.lessonTitle) + '</div><div class="content">' + esc(card.q) + '</div></div>' +
-            '<div class="face back"><div class="eyebrow">Réponse</div><div class="content">' + esc(card.a) + '</div>' +
-              '<div class="stamp success" id="rr-stamp-success">Réussi ✓</div>' +
-              '<div class="stamp fail" id="rr-stamp-fail">Échoué ✗</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div id="rr-controls"><button class="btn primary reveal-btn" id="rr-reveal">Voir la réponse</button></div>' +
-        '<p class="hint" style="margin-top:14px;text-align:center;">Mode libre : ce score n\'est pas enregistré dans tes statistiques.</p>' +
+        bodyHtml +
+        '<div id="rr-controls"><button class="btn primary reveal-btn" id="rr-reveal">' + (recueilReview.written ? 'Valider ma réponse' : 'Voir la réponse') + '</button></div>' +
       '</div>';
+
     document.getElementById('rr-back').addEventListener('click', function(){
       if(confirm('Quitter cette révision groupée ?')){
         var rid = recueilReview.recueilId;
@@ -1632,29 +1730,58 @@
         showView('view-recueil');
       }
     });
+
     var revealed = false;
     function reveal(){
       if(revealed) return;
       revealed = true;
-      document.getElementById('rr-flip-card').classList.add('flipped');
+      if(recueilReview.written){
+        var typed = document.getElementById('rr-written-answer').value.trim();
+        document.getElementById('rr-written-answer').disabled = true;
+        document.getElementById('rr-written-reveal-box').innerHTML =
+          '<div class="face" style="position:static;margin-top:12px;background:#FCF9F1;">' +
+            '<div class="eyebrow">' + backLabel + ' attendue</div><div class="content">' + esc(backText) + '</div>' +
+          '</div>' +
+          '<p style="font-family:var(--font-mono);font-size:12px;color:var(--ink-soft);margin-top:10px;">' +
+          (typed ? 'Ta réponse : ' + esc(typed) : 'Tu n\'as rien écrit.') + '</p>';
+        renderMathIn(document.getElementById('rr-written-reveal-box'));
+      } else {
+        document.getElementById('rr-flip-card').classList.add('flipped');
+      }
       var controls = document.getElementById('rr-controls');
-      controls.innerHTML = '<div class="quiz-actions"><button class="btn action-fail" id="rr-fail">✗ Échoué</button><button class="btn action-success" id="rr-success">✓ Réussi</button></div>';
+      controls.innerHTML = '<div class="quiz-actions"><button class="btn action-fail" id="rr-fail" disabled>✗ Échoué</button><button class="btn action-success" id="rr-success" disabled>✓ Réussi</button></div>';
       document.getElementById('rr-fail').addEventListener('click', function(){ answerRR(false); });
       document.getElementById('rr-success').addEventListener('click', function(){ answerRR(true); });
+      setTimeout(function(){
+        var fb = document.getElementById('rr-fail'), sb = document.getElementById('rr-success');
+        if(fb) fb.disabled = false;
+        if(sb) sb.disabled = false;
+      }, 350);
     }
     document.getElementById('rr-reveal').addEventListener('click', reveal);
-    var flipEl = document.getElementById('rr-flip-card');
-    flipEl.addEventListener('click', reveal);
-    flipEl.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); reveal(); } });
+    if(!recueilReview.written){
+      var flipEl = document.getElementById('rr-flip-card');
+      flipEl.addEventListener('click', reveal);
+      flipEl.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); reveal(); } });
+    }
     renderMathIn(root);
   }
+
   function answerRR(success){
     var stampEl = document.getElementById(success ? 'rr-stamp-success' : 'rr-stamp-fail');
     if(stampEl) stampEl.classList.add('show');
+    var card = recueilReview.queue[recueilReview.idx].card;
     if(success) recueilReview.success++; else recueilReview.fail++;
+    card.timesReviewed = (card.timesReviewed || 0) + 1;
+    if(success) card.totalSuccess = (card.totalSuccess || 0) + 1; else card.totalFail = (card.totalFail || 0) + 1;
+    if(recueilReview.difficultyTracking){
+      updateCardDifficultyForSession(card, success ? 'success' : 'fail');
+    }
+    saveData();
     recueilReview.idx++;
     setTimeout(renderRecueilReviewCard, success ? 420 : 620);
   }
+
   function renderRecueilReviewResult(){
     var root = document.getElementById('view-recueil-review');
     var pct = Math.round((recueilReview.success / recueilReview.total) * 100);
@@ -1663,7 +1790,7 @@
         '<div class="result-card">' +
           '<div class="progress-line" style="justify-content:center;">' + esc(recueilReview.recueilTitle) + ' — révision groupée</div>' +
           '<div class="result-score">' + recueilReview.success + ' / ' + recueilReview.total + '</div>' +
-          '<div class="result-pct">' + pct + '% — mode libre, non enregistré dans tes stats</div>' +
+          '<div class="result-pct">' + pct + '% de réussite</div>' +
           '<div class="result-actions">' +
             '<button class="btn ghost" id="rr-res-back">Retour au recueil</button>' +
             '<button class="btn primary" id="rr-res-again">Refaire</button>' +
@@ -1672,7 +1799,7 @@
       '</div>';
     var rid = recueilReview.recueilId;
     document.getElementById('rr-res-back').addEventListener('click', function(){ recueilReview = null; renderRecueilPage(rid); showView('view-recueil'); });
-    document.getElementById('rr-res-again').addEventListener('click', function(){ startRecueilReview(rid); });
+    document.getElementById('rr-res-again').addEventListener('click', function(){ recueilReview = null; openRecueilReviewSetup(rid); });
   }
 
   /* ---------- shared JSON parsing ---------- */
@@ -2334,11 +2461,16 @@
       var controls = document.getElementById('quiz-controls');
       controls.innerHTML =
         '<div class="quiz-actions">' +
-          '<button class="btn action-fail" id="btn-fail">✗ Échoué</button>' +
-          '<button class="btn action-success" id="btn-success">✓ Réussi</button>' +
+          '<button class="btn action-fail" id="btn-fail" disabled>✗ Échoué</button>' +
+          '<button class="btn action-success" id="btn-success" disabled>✓ Réussi</button>' +
         '</div>';
       document.getElementById('btn-fail').addEventListener('click', function(){ answerCard(false); });
       document.getElementById('btn-success').addEventListener('click', function(){ answerCard(true); });
+      setTimeout(function(){
+        var fb = document.getElementById('btn-fail'), sb = document.getElementById('btn-success');
+        if(fb) fb.disabled = false;
+        if(sb) sb.disabled = false;
+      }, 350);
     }
 
     document.getElementById('btn-reveal').addEventListener('click', revealAnswer);
@@ -2391,6 +2523,8 @@
         var card = cardById(id);
         if(card){
           card.timesReviewed = (card.timesReviewed || 0) + 1;
+          if(result === 'success') card.totalSuccess = (card.totalSuccess || 0) + 1;
+          else card.totalFail = (card.totalFail || 0) + 1;
           if(session.difficultyTracking) updateCardDifficultyForSession(card, result);
         }
       }
@@ -2498,8 +2632,11 @@
     var diffBadge = c.difficulty && c.difficulty !== 'normal'
       ? '<span class="badge ' + (c.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '" style="margin-bottom:6px;">' + (c.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>'
       : '';
+    var statsLine = (c.totalSuccess || c.totalFail)
+      ? '<div class="qa-stats">✓ ' + (c.totalSuccess || 0) + ' réussie(s) · ✗ ' + (c.totalFail || 0) + ' ratée(s)</div>'
+      : '<div class="qa-stats">Pas encore révisée</div>';
     return '<div class="manage-row">' +
-      '<div class="qa">' + diffBadge + '<div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' +
+      '<div class="qa">' + diffBadge + '<div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' + statsLine +
         '<button class="manage-diff-toggle" data-diff-toggle="' + c.id + '">' + (c.difficulty === 'difficile' ? 'Repasser normal' : 'Marquer difficile') + '</button>' +
       '</div>' +
       '<button class="manage-del" data-card-del="' + c.id + '" aria-label="Mettre cette carte à la corbeille" title="Mettre à la corbeille">🗑️</button>' +
@@ -2510,32 +2647,49 @@
     var lesson = data.lessons[lessonId];
     purgeExpiredTrash();
     var root = document.getElementById('view-manage');
-
-    var groups = {};
-    lesson.cards.forEach(function(c){
-      var key = c.courseDate || 'sans-date';
-      if(!groups[key]) groups[key] = [];
-      groups[key].push(c);
-    });
-    var sortedDates = Object.keys(groups).sort();
-    var rowsHtml = sortedDates.map(function(ds){
-      var groupCards = groups[ds];
-      var avgReviewed = groupCards.reduce(function(s,c){ return s + (c.timesReviewed || 0); }, 0) / groupCards.length;
-      var avgLabel = (Math.round(avgReviewed * 10) / 10);
-      return '<div class="course-date-group">' +
-        '<div class="course-date-header">📅 ' + esc(ds === 'sans-date' ? 'Sans date' : formatCourseDateLabel(ds)) + ' — ' + groupCards.length + ' carte(s) · révisé en moyenne ' + avgLabel + ' fois</div>' +
-        groupCards.map(buildManageCardRow).join('') +
-      '</div>';
-    }).join('');
-
+    var isInRecueil = !!(lesson.recueilId && data.recueils[lesson.recueilId]);
     var todayStr = dayStr(new Date());
+
+    var rowsHtml;
+    if(isInRecueil){
+      var groups = {};
+      lesson.cards.forEach(function(c){
+        var key = c.courseDate || 'sans-date';
+        if(!groups[key]) groups[key] = [];
+        groups[key].push(c);
+      });
+      var sortedDates = Object.keys(groups).sort();
+      rowsHtml = sortedDates.map(function(ds){
+        var groupCards = groups[ds];
+        var avgReviewed = groupCards.reduce(function(s,c){ return s + (c.timesReviewed || 0); }, 0) / groupCards.length;
+        var avgLabel = (Math.round(avgReviewed * 10) / 10);
+        return '<div class="course-date-group">' +
+          '<span class="course-date-header">📅 ' + esc(ds === 'sans-date' ? 'Sans date' : formatCourseDateLabel(ds)) + ' — ' + groupCards.length + ' carte(s) · révisé en moyenne ' + avgLabel + ' fois ' +
+            '<button class="course-date-edit-btn" data-edit-date="' + ds + '" title="Changer la date de ce cours">✏️</button></span><br>' +
+          groupCards.map(buildManageCardRow).join('') +
+        '</div>';
+      }).join('');
+    } else {
+      rowsHtml = lesson.cards.map(buildManageCardRow).join('');
+    }
+
     root.innerHTML =
       '<div class="quiz-wrap">' +
-        '<button class="back-link" id="manage-back">← Retour au tableau de bord</button>' +
+        '<button class="back-link" id="manage-back">← Retour</button>' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">' +
-          '<div>' +
+          '<div id="manage-header-display">' +
             '<h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 4px;">' + esc(lesson.title) + '</h2>' +
-            '<p style="color:var(--ink-soft);font-size:13.5px;margin:0 0 14px;">' + lesson.cards.length + ' carte(s) · ' + esc(lesson.level || 'Première') + ' · ' + esc(lesson.subject) + '</p>' +
+            '<p style="color:var(--ink-soft);font-size:13.5px;margin:0 0 10px;">' + lesson.cards.length + ' carte(s) · ' + esc(lesson.level || 'Première') + ' · ' + esc(lesson.subject) + '</p>' +
+            '<button class="btn ghost small" id="manage-edit-toggle">✏️ Modifier titre / niveau / matière</button>' +
+          '</div>' +
+          '<div id="manage-header-edit" style="display:none;width:100%;max-width:320px;">' +
+            '<div class="field"><label>Titre</label><input type="text" id="manage-edit-title" value="' + esc(lesson.title) + '"></div>' +
+            '<div class="field"><label>Matière</label><input type="text" id="manage-edit-subject" value="' + esc(lesson.subject) + '"></div>' +
+            '<div class="field"><label>Niveau</label><select id="manage-edit-level" style="width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:4px;font-family:var(--font-body);font-size:14px;background:var(--paper-card);color:var(--ink);">' + levelOptionsHtml(lesson.level || 'Première') + '</select></div>' +
+            '<div class="modal-row" style="justify-content:flex-start;">' +
+              '<button class="btn primary small" id="manage-edit-save">Enregistrer</button>' +
+              '<button class="btn ghost small" id="manage-edit-cancel">Annuler</button>' +
+            '</div>' +
           '</div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             (isAdmin() ? '<button class="btn ghost small" id="manage-publish-toggle">' + (lesson.publicId ? '🌍 Retirer du public' : '🌍 Rendre publique') + '</button>' : '') +
@@ -2549,7 +2703,7 @@
           '<div class="add-card-box">' +
             '<div class="field"><label>Nouvelle question</label><textarea id="new-card-q" placeholder="Question..."></textarea></div>' +
             '<div class="field"><label>Réponse</label><textarea id="new-card-a" placeholder="Réponse..."></textarea></div>' +
-            '<div class="field"><label>Date du cours</label><input type="date" id="new-card-date" value="' + todayStr + '"></div>' +
+            (isInRecueil ? '<div class="field"><label>Date du cours</label><input type="date" id="new-card-date" value="' + todayStr + '"></div>' : '') +
             '<button class="btn primary small" id="manage-add">+ Ajouter cette carte</button>' +
           '</div>' +
         '</div>' +
@@ -2568,9 +2722,50 @@
         '</div>' +
       '</div>';
 
-    document.getElementById('manage-back').addEventListener('click', function(){ showView('view-dashboard'); renderDashboard(); });
+    document.getElementById('manage-back').addEventListener('click', function(){
+      if(isInRecueil){ renderRecueilPage(lesson.recueilId); showView('view-recueil'); }
+      else { showView('view-dashboard'); renderDashboard(); }
+    });
     document.getElementById('manage-trash-link').addEventListener('click', function(){ renderTrash(lessonId); showView('view-trash'); });
     document.getElementById('manage-add-prompt').addEventListener('click', function(){ openPromptModal(buildAddPrompt(lesson)); });
+
+    document.getElementById('manage-edit-toggle').addEventListener('click', function(){
+      document.getElementById('manage-header-display').style.display = 'none';
+      document.getElementById('manage-header-edit').style.display = 'block';
+    });
+    document.getElementById('manage-edit-cancel').addEventListener('click', function(){
+      document.getElementById('manage-header-display').style.display = 'block';
+      document.getElementById('manage-header-edit').style.display = 'none';
+    });
+    document.getElementById('manage-edit-save').addEventListener('click', function(){
+      var t = document.getElementById('manage-edit-title').value.trim();
+      var s = document.getElementById('manage-edit-subject').value.trim();
+      var lv = document.getElementById('manage-edit-level').value;
+      if(!t){ alert('Le titre ne peut pas être vide.'); return; }
+      lesson.title = t;
+      lesson.subject = s || 'Général';
+      lesson.level = lv;
+      setLastLevel(lv);
+      saveData();
+      renderManage(lessonId);
+    });
+
+    if(isInRecueil){
+      root.querySelectorAll('[data-edit-date]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var ds = btn.getAttribute('data-edit-date');
+          var newDate = prompt('Nouvelle date pour ce cours (format AAAA-MM-JJ) :', ds === 'sans-date' ? todayStr : ds);
+          if(!newDate) return;
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(newDate)){ alert('Format invalide, utilise AAAA-MM-JJ (ex: 2026-09-07).'); return; }
+          lesson.cards.forEach(function(c){
+            if((c.courseDate || 'sans-date') === ds) c.courseDate = newDate;
+          });
+          saveData();
+          renderManage(lessonId);
+        });
+      });
+    }
+
     renderMathIn(root);
 
     var publishBtn = document.getElementById('manage-publish-toggle');
@@ -2652,7 +2847,7 @@
       var dateEl = document.getElementById('new-card-date');
       var q = qEl.value.trim(), a = aEl.value.trim();
       if(!q || !a) return;
-      lesson.cards.push({ id: uid(), q: q, a: a, courseDate: dateEl.value || dayStr(new Date()), timesReviewed: 0 });
+      lesson.cards.push({ id: uid(), q: q, a: a, courseDate: (dateEl && dateEl.value) || dayStr(new Date()), timesReviewed: 0 });
       saveData();
       renderManage(lessonId);
     });
