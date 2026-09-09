@@ -198,6 +198,7 @@
   .manage-row .qa .q{color:var(--ink);font-weight:600;}
   .manage-row .qa .a{color:var(--ink-soft);margin-top:2px;}
   .manage-row .qa .qa-stats{font-family:var(--font-mono);font-size:11px;color:var(--ink-soft);margin-top:6px;}
+  .manage-row-edit{padding:12px 0;border-bottom:1px solid var(--rule);}
   .written-box textarea{
     width:100%;min-height:90px;font-family:var(--font-body);font-size:15px;padding:12px;
     border:1px solid var(--rule);border-radius:4px;resize:vertical;background:var(--paper-card);color:var(--ink);
@@ -737,6 +738,12 @@
   firebase.initializeApp(firebaseConfig);
   var auth = firebase.auth();
   var db = firebase.firestore();
+  try {
+    db.enablePersistence({ synchronizeTabs: true }).catch(function(err){
+      // 'failed-precondition' = another tab already has it open, 'unimplemented' = browser doesn't support it.
+      // Either way, the app still works, just without the offline cache benefit on this tab/browser.
+    });
+  } catch(e){}
   var currentUser = null;
   var ADMIN_UID = "FOgInT84GPS7ZuXlbmdA0y3dBiP2";
   function isAdmin(){ return !!currentUser && currentUser.uid === ADMIN_UID; }
@@ -1972,6 +1979,9 @@
         "Tu n'inventes aucune information absente du cours fourni.";
     }
 
+    var strictJsonRule = "RÈGLE DE FORMAT ABSOLUE, PLUS IMPORTANTE QUE TOUT LE RESTE :\n" +
+      "Ta réponse ENTIÈRE doit commencer par le caractère { et finir par le caractère }. RIEN d'autre n'est autorisé nulle part dans ta réponse : pas de phrase d'introduction (\"Voici vos cartes\", \"J'ai créé...\", \"Bien sûr, voici...\"), pas de titre, pas de résumé de ce que tu as fait, pas de commentaire après le JSON (sauf l'éventuel avertissement titre/matière prévu plus bas), pas de balises markdown \\`\\`\\`json ou \\`\\`\\`. Tu ne parles pas, tu ne décris pas ton travail : tu génères directement le contenu d'un fichier .json, comme si ta réponse allait être collée telle quelle dans un parseur JSON qui plantera au moindre caractère en trop avant ou après l'accolade. Si tu ressens l'envie d'ajouter une phrase de politesse ou d'explication, ne le fais pas.";
+
     var titleVal = o.title || 'DÉDUIS UN TITRE COURT';
     var subjectVal = o.subject || 'DÉDUIS LA MATIÈRE';
     var fieldsPart = "{\n" +
@@ -1993,13 +2003,17 @@
 
     var mathNote = "\n\nSi le cours contient des maths, de la physique ou de la chimie, écris toute expression mathématique (fractions, exposants, indices, racines, symboles) en syntaxe LaTeX entourée de $ (par exemple $x^2$, $\\frac{a}{b}$, $\\sqrt{2}$, $H_2O$) plutôt qu'en texte brut, pour qu'elle s'affiche correctement.";
 
+    var coursePart = o.courseText
+      ? "Voici mon cours, mes notes, ou mes questions/réponses déjà faites :\n" + o.courseText
+      : "Voici mon cours, mes notes, ou mes questions/réponses déjà faites :\n[COLLE ICI TON COURS OU TES QUESTIONS/RÉPONSES]";
+
     return "Tu es un générateur de fiches de révision pour un élève de " + o.level + ".\n\n" +
       contentInstruction + notePart + markerNote + mathNote + "\n\n" +
-      "Réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour, sans balises markdown (pas de ```), respectant EXACTEMENT ce format :\n\n" +
+      strictJsonRule + "\n\n" +
+      "Format exact à respecter :\n\n" +
       fieldsPart + titleSubjectNote + "\n\n" +
-      "Règle générale : le JSON doit être strictement valide (guillemets doubles, pas de virgule finale, rien avant ni après l'accolade" + (titleSubjectNote ? ", à part l'éventuelle phrase d'avertissement" : "") + ").\n\n" +
-      "Voici mon cours, mes notes, ou mes questions/réponses déjà faites :\n" +
-      "[COLLE ICI TON COURS OU TES QUESTIONS/RÉPONSES]";
+      "Le JSON doit être strictement valide (guillemets doubles, pas de virgule finale" + (titleSubjectNote ? ", rien après l'accolade à part l'éventuelle phrase d'avertissement" : ", rien avant ni après l'accolade") + ").\n\n" +
+      coursePart;
   }
 
   function buildAddPrompt(lesson){
@@ -2008,7 +2022,7 @@
       existingList + "\n\n" +
       "Je vais te donner soit un cours complet, soit uniquement les notions qui se sont ajoutées récemment (par exemple juste avant un contrôle). Ta tâche : générer UNIQUEMENT des questions/réponses NOUVELLES, qui ne font pas doublon avec la liste ci-dessus. Ne reformule pas et ne recrée pas les questions déjà existantes, même avec des mots différents.\n\n" +
       "Comme pour la création normale : si je te donne déjà des questions/réponses toutes faites, tu les recopies exactement sans les reformuler. Si je te donne du cours brut, tu génères toi-même les questions, sans limite de nombre, proportionnellement à la quantité de nouveau contenu.\n\n" +
-      "Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, sans balises markdown, au format :\n\n" +
+      "RÈGLE DE FORMAT ABSOLUE : ta réponse ENTIÈRE doit commencer par { et finir par }. Aucune phrase d'introduction, aucun résumé, aucune balise markdown \\`\\`\\`json. Pas un seul mot en dehors du JSON. Format exact :\n\n" +
       "{\n  \"cards\": [\n    { \"q\": \"Question\", \"a\": \"Réponse\" }\n  ]\n}\n\n" +
       "Le JSON doit être strictement valide (guillemets doubles, pas de virgule finale, rien avant ni après l'accolade).\n\n" +
       "Voici le nouveau contenu (cours ou questions/réponses supplémentaires) :\n" +
@@ -2070,6 +2084,8 @@
             '<div class="radio-row"><input type="radio" name="ai-length" id="ai-len-long" value="longue"><label for="ai-len-long">Longues</label></div>' +
           '</div>' +
 
+          '<div class="field"><label>Colle ton cours ici (optionnel)</label><textarea id="ai-course-text" placeholder="Colle ton cours, tes notes, ou tes questions/réponses déjà rédigées... Si tu le fais ici, il sera inclus directement dans le prompt copié — plus besoin de le recoller dans l\'IA." style="min-height:200px;"></textarea></div>' +
+
           '<div class="field"><label>Note additionnelle pour l\'IA (optionnel)</label><textarea id="ai-note" placeholder="Ex: insiste sur les dates, évite le jargon, focus sur les causes..." style="min-height:60px;"></textarea></div>' +
 
           '<div style="margin-top:16px;"><button class="btn primary" id="ai-get-prompt" style="width:100%;">Obtenir le prompt</button></div>' +
@@ -2125,7 +2141,8 @@
         contentType: typeReady.checked ? 'ready' : 'raw',
         questionCount: (count && count > 0) ? count : null,
         answerLength: document.querySelector('input[name="ai-length"]:checked').value,
-        note: document.getElementById('ai-note').value.trim()
+        note: document.getElementById('ai-note').value.trim(),
+        courseText: document.getElementById('ai-course-text').value.trim()
       });
       renderAIPromptPage({ level: level, title: title, subject: subject, cardKind: cardKind, text: text });
     });
@@ -2265,6 +2282,7 @@
   /* ---------- quiz setup ---------- */
   var session = null;
   var pendingRecueilId = null;
+  var editingCardId = null;
 
   function openQuizSetup(lessonId){
     var lesson = data.lessons[lessonId];
@@ -2629,6 +2647,16 @@
     return 'Cours du ' + d.toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
   }
   function buildManageCardRow(c){
+    if(editingCardId === c.id){
+      return '<div class="manage-row-edit">' +
+        '<div class="field"><label>Question</label><textarea id="edit-card-q" style="min-height:70px;">' + esc(c.q) + '</textarea></div>' +
+        '<div class="field"><label>Réponse</label><textarea id="edit-card-a" style="min-height:70px;">' + esc(c.a) + '</textarea></div>' +
+        '<div class="modal-row" style="justify-content:flex-start;">' +
+          '<button class="btn primary small" data-save-edit="' + c.id + '">Enregistrer</button>' +
+          '<button class="btn ghost small" data-cancel-edit="' + c.id + '">Annuler</button>' +
+        '</div>' +
+      '</div>';
+    }
     var diffBadge = c.difficulty && c.difficulty !== 'normal'
       ? '<span class="badge ' + (c.difficulty === 'difficile' ? 'badge-review' : 'badge-done') + '" style="margin-bottom:6px;">' + (c.difficulty === 'difficile' ? 'Difficile' : 'Facile') + '</span>'
       : '';
@@ -2638,6 +2666,7 @@
     return '<div class="manage-row">' +
       '<div class="qa">' + diffBadge + '<div class="q">' + esc(c.q) + '</div><div class="a">' + esc(c.a) + '</div>' + statsLine +
         '<button class="manage-diff-toggle" data-diff-toggle="' + c.id + '">' + (c.difficulty === 'difficile' ? 'Repasser normal' : 'Marquer difficile') + '</button>' +
+        '<button class="manage-diff-toggle" data-edit-card="' + c.id + '">✏️ Modifier</button>' +
       '</div>' +
       '<button class="manage-del" data-card-del="' + c.id + '" aria-label="Mettre cette carte à la corbeille" title="Mettre à la corbeille">🗑️</button>' +
     '</div>';
@@ -2723,11 +2752,37 @@
       '</div>';
 
     document.getElementById('manage-back').addEventListener('click', function(){
+      editingCardId = null;
       if(isInRecueil){ renderRecueilPage(lesson.recueilId); showView('view-recueil'); }
       else { showView('view-dashboard'); renderDashboard(); }
     });
     document.getElementById('manage-trash-link').addEventListener('click', function(){ renderTrash(lessonId); showView('view-trash'); });
     document.getElementById('manage-add-prompt').addEventListener('click', function(){ openPromptModal(buildAddPrompt(lesson)); });
+
+    root.querySelectorAll('[data-edit-card]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        editingCardId = btn.getAttribute('data-edit-card');
+        renderManage(lessonId);
+      });
+    });
+    root.querySelectorAll('[data-cancel-edit]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        editingCardId = null;
+        renderManage(lessonId);
+      });
+    });
+    root.querySelectorAll('[data-save-edit]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var id = btn.getAttribute('data-save-edit');
+        var newQ = document.getElementById('edit-card-q').value.trim();
+        var newA = document.getElementById('edit-card-a').value.trim();
+        if(!newQ || !newA){ alert('La question et la réponse ne peuvent pas être vides.'); return; }
+        var card = lesson.cards.filter(function(c){ return c.id === id; })[0];
+        if(card){ card.q = newQ; card.a = newA; saveData(); }
+        editingCardId = null;
+        renderManage(lessonId);
+      });
+    });
 
     document.getElementById('manage-edit-toggle').addEventListener('click', function(){
       document.getElementById('manage-header-display').style.display = 'none';
