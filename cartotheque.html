@@ -298,6 +298,11 @@
   .field{margin-bottom:14px;}
   .field label{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px;}
   .field input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:4px;font-family:var(--font-body);font-size:14px;}
+  .field textarea{
+    width:100%;padding:10px 11px;border:1px solid var(--rule);border-radius:4px;
+    font-family:var(--font-body);font-size:14px;background:var(--paper-card);color:var(--ink);
+    resize:vertical;line-height:1.5;
+  }
   .error-box{background:var(--accent-red-soft);color:var(--accent-red);border-radius:4px;padding:9px 11px;font-size:13px;margin-top:10px;display:none;}
   .error-box.show{display:block;}
   .copy-feedback{font-family:var(--font-mono);font-size:12px;color:var(--accent-teal);margin-left:10px;opacity:0;transition:opacity .2s;}
@@ -1980,7 +1985,9 @@
     }
 
     var strictJsonRule = "RÈGLE DE FORMAT ABSOLUE, PLUS IMPORTANTE QUE TOUT LE RESTE :\n" +
-      "Ta réponse ENTIÈRE doit commencer par le caractère { et finir par le caractère }. RIEN d'autre n'est autorisé nulle part dans ta réponse : pas de phrase d'introduction (\"Voici vos cartes\", \"J'ai créé...\", \"Bien sûr, voici...\"), pas de titre, pas de résumé de ce que tu as fait, pas de commentaire après le JSON (sauf l'éventuel avertissement titre/matière prévu plus bas), pas de balises markdown \\`\\`\\`json ou \\`\\`\\`. Tu ne parles pas, tu ne décris pas ton travail : tu génères directement le contenu d'un fichier .json, comme si ta réponse allait être collée telle quelle dans un parseur JSON qui plantera au moindre caractère en trop avant ou après l'accolade. Si tu ressens l'envie d'ajouter une phrase de politesse ou d'explication, ne le fais pas.";
+      "Ta réponse ENTIÈRE doit commencer par le caractère { et finir par le caractère }. RIEN d'autre n'est autorisé nulle part dans ta réponse : pas de phrase d'introduction (\"Voici vos cartes\", \"J'ai créé...\", \"Bien sûr, voici...\"), pas de titre, pas de résumé de ce que tu as fait, pas de commentaire après le JSON (sauf l'éventuel avertissement titre/matière prévu plus bas), pas de balises markdown \\`\\`\\`json ou \\`\\`\\`. Tu ne parles pas, tu ne décris pas ton travail : tu génères directement le contenu d'un fichier .json, comme si ta réponse allait être collée telle quelle dans un parseur JSON qui plantera au moindre caractère en trop avant ou après l'accolade. Si tu ressens l'envie d'ajouter une phrase de politesse ou d'explication, ne le fais pas.\n" +
+      "N'utilise AUCUN outil de création de fichier, ne propose pas de télécharger un fichier, ne dis pas \"j'ai généré vos cartes\" : le JSON doit apparaître en texte brut, directement dans ta réponse de chat, prêt à être sélectionné et copié-collé immédiatement, sans aucune action supplémentaire de ma part.";
+
 
     var titleVal = o.title || 'DÉDUIS UN TITRE COURT';
     var subjectVal = o.subject || 'DÉDUIS LA MATIÈRE';
