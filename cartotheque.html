@@ -1948,7 +1948,7 @@
     var contentInstruction;
     if(o.cardKind === 'exercices'){
       if(o.contentType === 'ready'){
-        contentInstruction = "Je vais te donner des exercices que j'ai déjà rédigés moi-même, avec leur corrigé. Tu RESPECTES EXACTEMENT ce que j'ai écrit pour l'énoncé ET pour le corrigé : ne raccourcis pas, ne réécris pas, ne simplifie pas les étapes. Tu te contentes de les structurer en JSON (\"q\" = énoncé, \"a\" = corrigé complet). Le nombre de cartes = exactement le nombre d'exercices fournis.";
+        contentInstruction = "Je vais te donner des exercices que j'ai déjà rédigés moi-même, avec leur corrigé. Tu RESPECTES EXACTEMENT ce que j'ai écrit pour l'énoncé ET pour le corrigé, MOT POUR MOT : ne raccourcis pas, ne réécris pas, ne simplifie pas les étapes, ne reformule RIEN. Même si tu repères une faute d'orthographe, de grammaire, ou une formulation que tu juges maladroite, tu la RECOPIES TELLE QUELLE sans la corriger, sauf si je te le demande explicitement. Tu te contentes de structurer ce que j'ai écrit en JSON (\"q\" = énoncé, \"a\" = corrigé complet), rien de plus. Le nombre de cartes = exactement le nombre d'exercices fournis.";
       } else {
         var countPartEx = o.questionCount
           ? "Génère exactement " + o.questionCount + " exercices."
@@ -1964,7 +1964,7 @@
           "Tu n'inventes aucune donnée ou notion absente du cours fourni.";
       }
     } else if(o.contentType === 'ready'){
-      contentInstruction = "Je vais te donner des questions/réponses que j'ai déjà rédigées moi-même. Tu RESPECTES EXACTEMENT ce que j'ai écrit : tu ne reformules JAMAIS mes questions ni mes réponses, tu ne corriges pas mon style, tu ne résumes pas, tu les recopies telles quelles dans les champs \"q\" et \"a\". Le nombre de cartes = exactement le nombre de questions que j'ai fournies, ni plus ni moins.";
+      contentInstruction = "Je vais te donner des questions/réponses que j'ai déjà rédigées moi-même. Tu RESPECTES EXACTEMENT ce que j'ai écrit, MOT POUR MOT : tu ne reformules JAMAIS mes questions ni mes réponses, tu ne résumes pas, tu ne changes pas l'ordre des mots, tu n'ajoutes rien, tu ne retires rien. Même si tu repères une faute d'orthographe, une faute de grammaire, ou une formulation que tu trouves maladroite ou pas claire, tu la RECOPIES TELLE QUELLE sans la corriger ni l'améliorer — SAUF si je te le demande explicitement dans une note à part. Ton seul travail ici est de recopier telles quelles mes questions et réponses dans les champs \"q\" et \"a\" du JSON, rien de plus. Le nombre de cartes = exactement le nombre de questions que j'ai fournies, ni plus ni moins.";
     } else {
       var countPart = o.questionCount
         ? "Génère exactement " + o.questionCount + " flashcards."
