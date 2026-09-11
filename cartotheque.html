@@ -1986,7 +1986,9 @@
 
     var strictJsonRule = "RÈGLE DE FORMAT ABSOLUE, PLUS IMPORTANTE QUE TOUT LE RESTE :\n" +
       "Ta réponse ENTIÈRE doit commencer par le caractère { et finir par le caractère }. RIEN d'autre n'est autorisé nulle part dans ta réponse : pas de phrase d'introduction (\"Voici vos cartes\", \"J'ai créé...\", \"Bien sûr, voici...\"), pas de titre, pas de résumé de ce que tu as fait, pas de commentaire après le JSON (sauf l'éventuel avertissement titre/matière prévu plus bas), pas de balises markdown \\`\\`\\`json ou \\`\\`\\`. Tu ne parles pas, tu ne décris pas ton travail : tu génères directement le contenu d'un fichier .json, comme si ta réponse allait être collée telle quelle dans un parseur JSON qui plantera au moindre caractère en trop avant ou après l'accolade. Si tu ressens l'envie d'ajouter une phrase de politesse ou d'explication, ne le fais pas.\n" +
+      "INTERDICTION FORMELLE d'utiliser un module de document séparé : pas de Canvas, pas d'Artifact, pas d'éditeur de code, pas de fichier téléchargeable, pas d'aperçu structuré, pas de titre de document avec une date. Même si le contenu est long ou structuré, ça reste une réponse de chat NORMALE, un simple message texte. N'ouvre aucun panneau, aucune fenêtre, aucun onglet séparé : le JSON doit apparaître dans le fil de la conversation elle-même, comme n'importe quelle réponse texte, immédiatement sélectionnable et copiable sans cliquer sur quoi que ce soit d'autre.\n" +
       "N'utilise AUCUN outil de création de fichier, ne propose pas de télécharger un fichier, ne dis pas \"j'ai généré vos cartes\" : le JSON doit apparaître en texte brut, directement dans ta réponse de chat, prêt à être sélectionné et copié-collé immédiatement, sans aucune action supplémentaire de ma part.";
+
 
 
     var titleVal = o.title || 'DÉDUIS UN TITRE COURT';
@@ -2029,7 +2031,7 @@
       existingList + "\n\n" +
       "Je vais te donner soit un cours complet, soit uniquement les notions qui se sont ajoutées récemment (par exemple juste avant un contrôle). Ta tâche : générer UNIQUEMENT des questions/réponses NOUVELLES, qui ne font pas doublon avec la liste ci-dessus. Ne reformule pas et ne recrée pas les questions déjà existantes, même avec des mots différents.\n\n" +
       "Comme pour la création normale : si je te donne déjà des questions/réponses toutes faites, tu les recopies exactement sans les reformuler. Si je te donne du cours brut, tu génères toi-même les questions, sans limite de nombre, proportionnellement à la quantité de nouveau contenu.\n\n" +
-      "RÈGLE DE FORMAT ABSOLUE : ta réponse ENTIÈRE doit commencer par { et finir par }. Aucune phrase d'introduction, aucun résumé, aucune balise markdown \\`\\`\\`json. Pas un seul mot en dehors du JSON. Format exact :\n\n" +
+      "RÈGLE DE FORMAT ABSOLUE : ta réponse ENTIÈRE doit commencer par { et finir par }. Aucune phrase d'introduction, aucun résumé, aucune balise markdown \\`\\`\\`json. Pas un seul mot en dehors du JSON. INTERDICTION d'utiliser un Canvas, un Artifact, un éditeur séparé ou un fichier téléchargeable : même long, ça reste une réponse de chat normale, en texte brut dans le fil de la conversation. Format exact :\n\n" +
       "{\n  \"cards\": [\n    { \"q\": \"Question\", \"a\": \"Réponse\" }\n  ]\n}\n\n" +
       "Le JSON doit être strictement valide (guillemets doubles, pas de virgule finale, rien avant ni après l'accolade).\n\n" +
       "Voici le nouveau contenu (cours ou questions/réponses supplémentaires) :\n" +
