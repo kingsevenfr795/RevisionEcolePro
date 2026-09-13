@@ -1619,6 +1619,7 @@
       if(l.recueilId === recueilId) l.cards.forEach(function(c){ allCards.push(c); });
     });
     var easyCount = allCards.filter(function(c){ return c.difficulty === 'facile'; }).length;
+    var allFacile = allCards.length > 0 && easyCount === allCards.length;
 
     var root = document.getElementById('view-recueil-review');
     root.innerHTML =
@@ -1634,8 +1635,8 @@
             '<label class="switch"><input type="checkbox" id="rr-opt-reversed"><span class="slider"></span></label></div>' +
           '<div class="toggle-row"><div><div class="label">Suivi de la difficulté</div><div class="desc">Marque auto. "difficile" (3 échecs) et "facile" (4 réussites) entre les révisions</div></div>' +
             '<label class="switch"><input type="checkbox" id="rr-opt-difficulty" checked><span class="slider"></span></label></div>' +
-          '<div class="toggle-row"><div><div class="label">Inclure les cartes faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisée(s), exclues par défaut' : 'Aucune pour l\'instant') + '</div></div>' +
-            '<label class="switch"><input type="checkbox" id="rr-opt-easy"><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Inclure les cartes faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisée(s) — incluses par défaut' : 'Aucune pour l\'instant') + '</div></div>' +
+            '<label class="switch"><input type="checkbox" id="rr-opt-easy" checked><span class="slider"></span></label></div>' +
           '<div style="margin-top:20px;"><button class="btn primary" id="rr-setup-start" style="width:100%;">Commencer (' + allCards.length + ' cartes)</button></div>' +
         '</div>' +
       '</div>';
@@ -1987,6 +1988,7 @@
     var strictJsonRule = "RÈGLE DE FORMAT ABSOLUE, PLUS IMPORTANTE QUE TOUT LE RESTE :\n" +
       "Ta réponse ENTIÈRE doit commencer par le caractère { et finir par le caractère }. RIEN d'autre n'est autorisé nulle part dans ta réponse : pas de phrase d'introduction (\"Voici vos cartes\", \"J'ai créé...\", \"Bien sûr, voici...\"), pas de titre, pas de résumé de ce que tu as fait, pas de commentaire après le JSON (sauf l'éventuel avertissement titre/matière prévu plus bas), pas de balises markdown \\`\\`\\`json ou \\`\\`\\`. Tu ne parles pas, tu ne décris pas ton travail : tu génères directement le contenu d'un fichier .json, comme si ta réponse allait être collée telle quelle dans un parseur JSON qui plantera au moindre caractère en trop avant ou après l'accolade. Si tu ressens l'envie d'ajouter une phrase de politesse ou d'explication, ne le fais pas.\n" +
       "INTERDICTION FORMELLE d'utiliser un module de document séparé : pas de Canvas, pas d'Artifact, pas d'éditeur de code, pas de fichier téléchargeable, pas d'aperçu structuré, pas de titre de document avec une date. Même si le contenu est long ou structuré, ça reste une réponse de chat NORMALE, un simple message texte. N'ouvre aucun panneau, aucune fenêtre, aucun onglet séparé : le JSON doit apparaître dans le fil de la conversation elle-même, comme n'importe quelle réponse texte, immédiatement sélectionnable et copiable sans cliquer sur quoi que ce soit d'autre.\n" +
+      "Réponds uniquement en texte brut non formaté (\"raw plain text\"). N'utilise aucun bloc de code Markdown (pas de balises avec des backticks \\`\\`\\`), aucun canvas, ni aucun composant d'interface.\n" +
       "N'utilise AUCUN outil de création de fichier, ne propose pas de télécharger un fichier, ne dis pas \"j'ai généré vos cartes\" : le JSON doit apparaître en texte brut, directement dans ta réponse de chat, prêt à être sélectionné et copié-collé immédiatement, sans aucune action supplémentaire de ma part.";
 
 
@@ -2031,7 +2033,7 @@
       existingList + "\n\n" +
       "Je vais te donner soit un cours complet, soit uniquement les notions qui se sont ajoutées récemment (par exemple juste avant un contrôle). Ta tâche : générer UNIQUEMENT des questions/réponses NOUVELLES, qui ne font pas doublon avec la liste ci-dessus. Ne reformule pas et ne recrée pas les questions déjà existantes, même avec des mots différents.\n\n" +
       "Comme pour la création normale : si je te donne déjà des questions/réponses toutes faites, tu les recopies exactement sans les reformuler. Si je te donne du cours brut, tu génères toi-même les questions, sans limite de nombre, proportionnellement à la quantité de nouveau contenu.\n\n" +
-      "RÈGLE DE FORMAT ABSOLUE : ta réponse ENTIÈRE doit commencer par { et finir par }. Aucune phrase d'introduction, aucun résumé, aucune balise markdown \\`\\`\\`json. Pas un seul mot en dehors du JSON. INTERDICTION d'utiliser un Canvas, un Artifact, un éditeur séparé ou un fichier téléchargeable : même long, ça reste une réponse de chat normale, en texte brut dans le fil de la conversation. Format exact :\n\n" +
+      "RÈGLE DE FORMAT ABSOLUE : ta réponse ENTIÈRE doit commencer par { et finir par }. Aucune phrase d'introduction, aucun résumé, aucune balise markdown \\`\\`\\`json. Pas un seul mot en dehors du JSON. INTERDICTION d'utiliser un Canvas, un Artifact, un éditeur séparé ou un fichier téléchargeable : même long, ça reste une réponse de chat normale, en texte brut dans le fil de la conversation. Réponds uniquement en texte brut non formaté (\"raw plain text\"), sans bloc de code Markdown, sans canvas, sans composant d'interface. Format exact :\n\n" +
       "{\n  \"cards\": [\n    { \"q\": \"Question\", \"a\": \"Réponse\" }\n  ]\n}\n\n" +
       "Le JSON doit être strictement valide (guillemets doubles, pas de virgule finale, rien avant ni après l'accolade).\n\n" +
       "Voici le nouveau contenu (cours ou questions/réponses supplémentaires) :\n" +
@@ -2299,6 +2301,7 @@
     var lastHist = lesson.history.length ? lesson.history[lesson.history.length-1] : null;
     var hasMisses = lastHist && lastHist.missedCardIds && lastHist.missedCardIds.length > 0;
     var easyCount = lesson.cards.filter(function(c){ return c.difficulty === 'facile'; }).length;
+    var allFacile = lesson.cards.length > 0 && easyCount === lesson.cards.length;
     var cardWord = isExercices ? 'exercice(s)' : 'carte(s)';
 
     var root = document.getElementById('view-quiz');
@@ -2319,8 +2322,8 @@
             '<label class="switch"><input type="checkbox" id="opt-reversed"><span class="slider"></span></label></div>') +
           '<div class="toggle-row"><div><div class="label">Suivi de la difficulté</div><div class="desc">Marque auto. "difficile" (3 échecs) et "facile" (4 réussites) entre les révisions</div></div>' +
             '<label class="switch"><input type="checkbox" id="opt-difficulty" checked><span class="slider"></span></label></div>' +
-          '<div class="toggle-row"><div><div class="label">Inclure les ' + cardWord + ' faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisé(s), exclu(s) par défaut' : 'Aucun pour l\'instant') + '</div></div>' +
-            '<label class="switch"><input type="checkbox" id="opt-easy"><span class="slider"></span></label></div>' +
+          '<div class="toggle-row"><div><div class="label">Inclure les ' + cardWord + ' faciles</div><div class="desc">' + (easyCount ? easyCount + ' déjà maîtrisé(s) — inclus par défaut' : 'Aucun pour l\'instant') + '</div></div>' +
+            '<label class="switch"><input type="checkbox" id="opt-easy" checked><span class="slider"></span></label></div>' +
           '<div style="margin-top:20px;"><button class="btn primary" id="quiz-start" style="width:100%;">Commencer (' + lesson.cards.length + ' ' + cardWord + ')</button></div>' +
         '</div>' +
       '</div>';
